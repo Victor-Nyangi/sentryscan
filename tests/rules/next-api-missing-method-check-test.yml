@@ -1,0 +1,12 @@
+id: next-api-missing-method-check
+valid:
+  - |
+    export default async function handler(req, res) {
+      if (req.method !== 'POST') return res.status(405).end()
+      res.json({})
+    }
+invalid:
+  - |
+    export default async function handler(req, res) {
+      res.json(await db.all())
+    }

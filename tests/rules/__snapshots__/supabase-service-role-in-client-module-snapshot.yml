@@ -1,0 +1,18 @@
+id: supabase-service-role-in-client-module
+snapshots:
+  "'use client'\nconst sb = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY)\n":
+    labels:
+    - source: createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY)
+      style: primary
+      start: 24
+      end: 80
+    - source: (url, process.env.SUPABASE_SERVICE_ROLE_KEY)
+      style: secondary
+      start: 36
+      end: 80
+    - source: |
+        'use client'
+        const sb = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY)
+      style: secondary
+      start: 0
+      end: 81

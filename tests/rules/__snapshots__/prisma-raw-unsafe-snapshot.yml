@@ -1,0 +1,14 @@
+id: prisma-raw-unsafe
+snapshots:
+  "await prisma.$executeRawUnsafe(sql)\n":
+    labels:
+    - source: prisma.$executeRawUnsafe(sql)
+      style: primary
+      start: 6
+      end: 35
+  "await prisma.$queryRawUnsafe(`SELECT * FROM u WHERE id = ${id}`)\n":
+    labels:
+    - source: prisma.$queryRawUnsafe(`SELECT * FROM u WHERE id = ${id}`)
+      style: primary
+      start: 6
+      end: 64

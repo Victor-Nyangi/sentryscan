@@ -1,0 +1,8 @@
+id: jwt-decode-without-verify
+snapshots:
+  "const u = jwt.decode(req.headers.authorization)\n":
+    labels:
+    - source: jwt.decode(req.headers.authorization)
+      style: primary
+      start: 10
+      end: 47

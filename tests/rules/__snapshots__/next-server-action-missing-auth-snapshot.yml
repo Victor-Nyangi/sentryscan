@@ -1,0 +1,63 @@
+id: next-server-action-missing-auth
+snapshots:
+  "'use server'\nexport async function del(id) {\n  return db.delete(id)\n}\n":
+    labels:
+    - source: |-
+        export async function del(id) {
+          return db.delete(id)
+        }
+      style: primary
+      start: 13
+      end: 69
+    - source: |
+        'use server'
+        export async function del(id) {
+          return db.delete(id)
+        }
+      style: secondary
+      start: 0
+      end: 70
+  "'use server'\nexport async function del(id) {\n  return prisma.user.delete({ where: { id } })\n}\n":
+    labels:
+    - source: |-
+        export async function del(id) {
+          return prisma.user.delete({ where: { id } })
+        }
+      style: primary
+      start: 13
+      end: 93
+    - source: |
+        'use server'
+        export async function del(id) {
+          return prisma.user.delete({ where: { id } })
+        }
+      style: secondary
+      start: 0
+      end: 94
+    - source: "prisma.user.delete({ where: { id } })"
+      style: secondary
+      start: 54
+      end: 91
+  "'use server'\nexport async function readAll() {\n  const supabase = await createClient()\n  return supabase.from('profiles').select('*')\n}\n":
+    labels:
+    - source: |-
+        export async function readAll() {
+          const supabase = await createClient()
+          return supabase.from('profiles').select('*')
+        }
+      style: primary
+      start: 13
+      end: 135
+    - source: |
+        'use server'
+        export async function readAll() {
+          const supabase = await createClient()
+          return supabase.from('profiles').select('*')
+        }
+      style: secondary
+      start: 0
+      end: 136
+    - source: supabase.from('profiles')
+      style: secondary
+      start: 96
+      end: 121

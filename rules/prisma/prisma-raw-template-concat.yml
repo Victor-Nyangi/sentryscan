@@ -1,0 +1,25 @@
+id: prisma-raw-template-concat
+language: Tsx
+severity: warning
+message: "Raw SQL string is built by concatenation before being passed to Prisma."
+note: |
+  A tagged template on $queryRaw is parameterized, but a string built with `+`
+  or a template literal assigned to a variable first is not - the interpolation
+  happens before Prisma sees it. Pass the tagged template directly.
+metadata:
+  cwe: "CWE-89"
+  owasp: "A03:2021"
+  security_severity: 8.0
+  confidence: medium
+rule:
+  any:
+    - pattern: $P.$queryRaw($ARG)
+    - pattern: $P.$executeRaw($ARG)
+constraints:
+  ARG:
+    any:
+      - kind: binary_expression
+      - kind: identifier
+      - kind: template_string
+        has:
+          kind: template_substitution

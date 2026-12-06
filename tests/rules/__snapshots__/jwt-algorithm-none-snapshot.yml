@@ -1,0 +1,12 @@
+id: jwt-algorithm-none
+snapshots:
+  "jwt.verify(token, secret, { algorithms: ['none', 'HS256'] })\n":
+    labels:
+    - source: "jwt.verify(token, secret, { algorithms: ['none', 'HS256'] })"
+      style: primary
+      start: 0
+      end: 60
+    - source: "(token, secret, { algorithms: ['none', 'HS256'] })"
+      style: secondary
+      start: 10
+      end: 60

@@ -1,0 +1,11 @@
+id: next-api-missing-method-check
+snapshots:
+  "export default async function handler(req, res) {\n  res.json(await db.all())\n}\n":
+    labels:
+    - source: |-
+        export default async function handler(req, res) {
+          res.json(await db.all())
+        }
+      style: primary
+      start: 0
+      end: 78

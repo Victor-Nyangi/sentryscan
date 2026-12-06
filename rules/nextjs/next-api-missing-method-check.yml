@@ -1,0 +1,25 @@
+id: next-api-missing-method-check
+language: Tsx
+severity: warning
+message: "Pages API handler does not branch on req.method - every verb hits the same code path."
+note: |
+  A handler that ignores req.method will run its write path on GET, which makes
+  it reachable by a plain link or an <img> tag and bypasses CSRF assumptions.
+  Switch on req.method and return 405 for anything unexpected.
+files:
+  - "**/pages/api/**"
+  - "**/src/pages/api/**"
+metadata:
+  cwe: "CWE-352"
+  owasp: "A01:2021"
+  security_severity: 5.0
+  confidence: medium
+rule:
+  all:
+    - any:
+        - pattern: export default async function $NAME($$$P) { $$$BODY }
+        - pattern: export default function $NAME($$$P) { $$$BODY }
+    - not:
+        has:
+          stopBy: end
+          pattern: $R.method

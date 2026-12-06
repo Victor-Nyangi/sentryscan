@@ -1,0 +1,9 @@
+id: next-image-wildcard-host
+valid:
+  - |
+    module.exports = { images: { remotePatterns: [{ hostname: 'cdn.example.com' }] } }
+invalid:
+  - |
+    module.exports = { images: { remotePatterns: [{ hostname: '**' }] } }
+  - |
+    module.exports = { images: { domains: ['*'] } }

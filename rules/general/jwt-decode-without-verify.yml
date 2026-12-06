@@ -1,0 +1,18 @@
+id: jwt-decode-without-verify
+language: Tsx
+severity: error
+message: "jwt.decode() does not verify the signature - its output must never be trusted for authorization."
+note: |
+  decode() parses the token without checking that it was signed by you. An
+  attacker can hand you any payload they like, including `{\"role\":\"admin\"}`.
+  Use jwt.verify(token, secret, { algorithms: ['HS256'] }).
+metadata:
+  cwe: "CWE-347"
+  owasp: "A07:2021"
+  security_severity: 9.0
+  confidence: high
+rule:
+  any:
+    - pattern: jwt.decode($$$A)
+    - pattern: jsonwebtoken.decode($$$A)
+    - pattern: decodeJwt($$$A)

@@ -1,0 +1,14 @@
+id: supabase-auth-admin-client-side
+snapshots:
+  "'use client'\nawait sb.auth.admin.deleteUser(id)\n":
+    labels:
+    - source: sb.auth.admin.deleteUser(id)
+      style: primary
+      start: 19
+      end: 47
+    - source: |
+        'use client'
+        await sb.auth.admin.deleteUser(id)
+      style: secondary
+      start: 0
+      end: 48

@@ -1,0 +1,14 @@
+id: next-image-wildcard-host
+snapshots:
+  "module.exports = { images: { domains: ['*'] } }\n":
+    labels:
+    - source: "{ domains: ['*'] }"
+      style: primary
+      start: 27
+      end: 45
+  "module.exports = { images: { remotePatterns: [{ hostname: '**' }] } }\n":
+    labels:
+    - source: "{ hostname: '**' }"
+      style: primary
+      start: 46
+      end: 64

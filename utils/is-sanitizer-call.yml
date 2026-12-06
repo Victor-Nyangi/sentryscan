@@ -1,0 +1,9 @@
+id: is-sanitizer-call
+language: Tsx
+rule:
+  any:
+    - pattern: DOMPurify.sanitize($$$A)
+    - pattern: sanitizeHtml($$$A)
+    - pattern: sanitize($$$A)
+    - pattern: $O.sanitize($$$A)
+    - pattern: purify($$$A)

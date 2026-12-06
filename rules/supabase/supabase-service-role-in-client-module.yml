@@ -1,0 +1,23 @@
+id: supabase-service-role-in-client-module
+language: Tsx
+severity: error
+message: "Supabase client constructed with a service_role key inside a 'use client' module."
+note: |
+  This module is compiled into the browser bundle, so the service_role key -
+  which bypasses all Row Level Security - ships to every visitor. Build the
+  admin client in a server-only file (and add `import 'server-only'` so the
+  bundler fails loudly if it is ever imported from a client component).
+metadata:
+  cwe: "CWE-798"
+  owasp: "A07:2021"
+  security_severity: 9.5
+  confidence: high
+rule:
+  all:
+    - pattern: createClient($$$ARGS)
+    - has:
+        stopBy: end
+        regex: "(?i)SERVICE_ROLE"
+    - inside:
+        stopBy: end
+        matches: is-client-module

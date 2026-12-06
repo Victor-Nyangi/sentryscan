@@ -1,0 +1,36 @@
+ruleDirs:
+  - rules
+utilDirs:
+  - utils
+testConfigs:
+  - testDir: tests/rules
+
+# One grammar for every JS/TS extension, so each rule is written once instead
+# of once per extension. The TSX grammar is a superset of TS for everything
+# these rules match.
+languageGlobs:
+  Tsx:
+    - "*.ts"
+    - "*.tsx"
+    - "*.js"
+    - "*.jsx"
+    - "*.mjs"
+    - "*.cjs"
+
+# ast-grep honours .gitignore, but a consumer repo may not have one (and a
+# scan of an unpacked tarball never does), so dependency and build output is
+# excluded explicitly. Without this a scan reports findings inside react-dom.
+ignores:
+  - "**/node_modules/**"
+  - "**/.next/**"
+  - "**/.turbo/**"
+  - "**/.vercel/**"
+  - "**/.netlify/**"
+  - "**/dist/**"
+  - "**/build/**"
+  - "**/out/**"
+  - "**/coverage/**"
+  - "**/vendor/**"
+  - "**/*.min.js"
+  - "**/*.bundle.js"
+  - "**/*.d.ts"

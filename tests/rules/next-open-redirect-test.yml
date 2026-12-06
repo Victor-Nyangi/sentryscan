@@ -1,0 +1,11 @@
+id: next-open-redirect
+valid:
+  - |
+    redirect('/dashboard')
+  - |
+    res.redirect(ALLOWED.has(n) ? n : '/')
+invalid:
+  - |
+    res.redirect(req.query.next)
+  - |
+    redirect(req.searchParams.get('next'))

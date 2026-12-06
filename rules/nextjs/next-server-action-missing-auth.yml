@@ -1,0 +1,36 @@
+id: next-server-action-missing-auth
+language: Tsx
+severity: error
+message: "Server action `$NAME` reads or writes data with no authorization check. Any visitor can invoke it directly."
+note: |
+  Every exported async function in a 'use server' module is a public HTTP
+  endpoint - Next.js generates an action ID the client can POST to regardless
+  of which component rendered it. Check the session and the caller's ownership
+  of the target record inside the action body.
+metadata:
+  cwe: "CWE-862"
+  owasp: "A01:2021"
+  security_severity: 8.0
+  confidence: medium
+rule:
+  all:
+    - pattern: export async function $NAME($$$P) { $$$BODY }
+    - inside:
+        stopBy: end
+        matches: is-server-action-module
+    # Only actions that actually reach data. An action that sets a cookie or
+    # ends the caller's own session has nothing to authorize.
+    - has:
+        stopBy: end
+        matches: touches-data
+    - not:
+        has:
+          stopBy: end
+          matches: has-auth-check
+constraints:
+  NAME:
+    # Authentication entry points are public by definition: sign-in, sign-up,
+    # OAuth start, password reset and email confirmation all run for callers
+    # who have no session yet. Flagging them is always wrong.
+    not:
+      regex: "(?i)^(sign|log|register|auth|oauth|sso|reset|forgot|resend|confirm|verifyEmail|magic|callback|subscribe|unsubscribe|contact|waitlist)"

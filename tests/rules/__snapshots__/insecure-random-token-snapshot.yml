@@ -1,0 +1,22 @@
+id: insecure-random-token
+snapshots:
+  "const resetToken = Math.random().toString(36)\n":
+    labels:
+    - source: const resetToken = Math.random().toString(36)
+      style: primary
+      start: 0
+      end: 45
+    - source: Math.random()
+      style: secondary
+      start: 19
+      end: 32
+  "const sessionKey = Math.random().toString(36).slice(2)\n":
+    labels:
+    - source: const sessionKey = Math.random().toString(36).slice(2)
+      style: primary
+      start: 0
+      end: 54
+    - source: Math.random()
+      style: secondary
+      start: 19
+      end: 32

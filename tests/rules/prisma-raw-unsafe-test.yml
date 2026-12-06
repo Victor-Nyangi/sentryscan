@@ -1,0 +1,9 @@
+id: prisma-raw-unsafe
+valid:
+  - |
+    await prisma.$queryRaw`SELECT * FROM u WHERE id = ${id}`
+invalid:
+  - |
+    await prisma.$queryRawUnsafe(`SELECT * FROM u WHERE id = ${id}`)
+  - |
+    await prisma.$executeRawUnsafe(sql)

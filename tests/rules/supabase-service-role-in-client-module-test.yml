@@ -1,0 +1,11 @@
+id: supabase-service-role-in-client-module
+valid:
+  - |
+    const sb = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY)
+  - |
+    'use client'
+    const sb = createClient(url, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
+invalid:
+  - |
+    'use client'
+    const sb = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY)

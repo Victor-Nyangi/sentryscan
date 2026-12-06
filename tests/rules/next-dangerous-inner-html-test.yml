@@ -1,0 +1,9 @@
+id: next-dangerous-inner-html
+valid:
+  - |
+    const a = <div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(html) }} />
+  - |
+    const a = <div>{html}</div>
+invalid:
+  - |
+    const a = <div dangerouslySetInnerHTML={{ __html: html }} />

@@ -1,0 +1,31 @@
+id: has-auth-check
+language: Tsx
+# Matched as a `not` clause, so breadth here costs precision in the right
+# direction: a missed auth idiom is a false positive on a safe function.
+#
+# The naming-convention branch is what makes this work on real code. Projects
+# wrap their auth gate in a helper (`requireAuthenticatedUser`), and ast-grep
+# matching is intra-procedural, so the `supabase.auth.getUser()` call inside
+# that helper is invisible from the action's body. Recognising the name is the
+# only way to see the gate without interprocedural analysis.
+rule:
+  any:
+    - pattern: auth()
+    - pattern: $O.auth()
+    - pattern: getServerSession($$$A)
+    - pattern: getSession($$$A)
+    - pattern: $O.getSession($$$A)
+    - pattern: currentUser()
+    - pattern: $O.currentUser()
+    - pattern: getUser($$$A)
+    - pattern: $O.getUser($$$A)
+    - pattern: $O.auth.getUser($$$A)
+    - pattern: $O.auth.getSession($$$A)
+    - pattern: $O.auth.getClaims($$$A)
+    - pattern: getToken($$$A)
+    - pattern: $O.protect()
+    # require* / assert* / ensure* / verify* / check* / get* / resolve*
+    # combined with an identity noun. `requireConfigured` deliberately does not
+    # match: an env-presence check is not an authorization gate.
+    - kind: identifier
+      regex: "(?i)^(require|assert|ensure|verify|check|get|resolve|load|with)(Authenticated|Authorized|Authorised|Auth|User|Session|Admin|Role|Member|Owner|Permission|Access|Actor|Principal|Viewer|Account|Tenant|Org)"

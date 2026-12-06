@@ -1,0 +1,44 @@
+id: next-server-action-missing-auth
+valid:
+  - |
+    'use server'
+    export async function del(id) {
+      const session = await auth()
+      if (!session) throw new Error('no')
+      return prisma.user.delete({ where: { id } })
+    }
+  - |
+    'use server'
+    export async function del(id) {
+      const { user } = await requireAuthenticatedUser('/')
+      return prisma.user.delete({ where: { id } })
+    }
+  - |
+    'use server'
+    export async function setThemeAction(formData) {
+      const store = await cookies()
+      store.delete('theme')
+      redirect('/')
+    }
+  - |
+    'use server'
+    export async function signInAction(formData) {
+      const supabase = await createClient()
+      return supabase.from('audit').insert({ event: 'login' })
+    }
+  - |
+    export async function del(id) {
+      return prisma.user.delete({ where: { id } })
+    }
+invalid:
+  - |
+    'use server'
+    export async function del(id) {
+      return prisma.user.delete({ where: { id } })
+    }
+  - |
+    'use server'
+    export async function readAll() {
+      const supabase = await createClient()
+      return supabase.from('profiles').select('*')
+    }

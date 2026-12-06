@@ -1,0 +1,33 @@
+{
+  "name": "sentryscan",
+  "version": "0.1.0",
+  "description": "Framework-aware security scanning for TypeScript projects: Next.js, Supabase, Prisma. Runs in CI, emits SARIF.",
+  "type": "module",
+  "bin": { "sentryscan": "dist/cli.js" },
+  "exports": { ".": "./dist/index.js" },
+  "files": [
+    "dist",
+    "rules",
+    "utils",
+    "sgconfig.yml"
+  ],
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test:rules": "ast-grep test",
+    "test:fixtures": "node scripts/fixture-test.mjs",
+    "test": "npm run typecheck && npm run test:rules && npm run build && npm run test:fixtures",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": ["security", "sast", "nextjs", "supabase", "prisma", "sarif", "ast-grep"],
+  "license": "MIT",
+  "dependencies": {
+    "@ast-grep/cli": "^0.51.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.6.0"
+  }
+}

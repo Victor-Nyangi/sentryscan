@@ -1,0 +1,35 @@
+id: touches-data
+language: Tsx
+# Data access, as opposed to session or cookie work. Deliberately excludes bare
+# `.delete()` / `.update()` / `.create()`: those also match `cookieStore.delete()`,
+# which made a theme-toggle action look like a data breach. Supabase routes every
+# read and write through `.from()`, so that one pattern covers its whole surface.
+rule:
+  any:
+    - pattern: $O.from($$$A)
+    - pattern: $O.rpc($$$A)
+    - pattern: $O.storage.from($$$A)
+    - pattern: $O.auth.admin.$M($$$A)
+    - pattern: $O.findMany($$$A)
+    - pattern: $O.findFirst($$$A)
+    - pattern: $O.findUnique($$$A)
+    - pattern: $O.findUniqueOrThrow($$$A)
+    - pattern: $O.createMany($$$A)
+    - pattern: $O.updateMany($$$A)
+    - pattern: $O.deleteMany($$$A)
+    - pattern: $O.upsert($$$A)
+    - pattern: $O.aggregate($$$A)
+    - pattern: $O.groupBy($$$A)
+    - pattern: $O.$queryRaw($$$A)
+    - pattern: $O.$executeRaw($$$A)
+    - pattern: $O.$queryRawUnsafe($$$A)
+    - pattern: $O.$executeRawUnsafe($$$A)
+    - pattern: $O.query($$$A)
+    - pattern: $O.execute($$$A)
+    # Prisma's generic verbs, disambiguated by their argument shape so that
+    # `cookieStore.delete(name)` is not mistaken for a row deletion.
+    - pattern: "$O.delete({ where: $$$W })"
+    - pattern: "$O.update({ where: $$$W })"
+    - pattern: "$O.updateMany({ where: $$$W })"
+    - pattern: "$O.create({ data: $$$D })"
+    - pattern: "$O.count({ $$$C })"

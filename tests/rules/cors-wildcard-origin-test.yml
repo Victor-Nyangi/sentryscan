@@ -1,0 +1,7 @@
+id: cors-wildcard-origin
+valid:
+  - |
+    res.setHeader('Access-Control-Allow-Origin', 'https://app.example.com')
+invalid:
+  - |
+    res.setHeader('Access-Control-Allow-Origin', '*')

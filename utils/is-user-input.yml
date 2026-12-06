@@ -1,0 +1,14 @@
+id: is-user-input
+language: Tsx
+rule:
+  any:
+    - pattern: $R.query.$P
+    - pattern: $R.body.$P
+    - pattern: $R.params.$P
+    - pattern: $R.searchParams.get($$$A)
+    - pattern: $R.nextUrl.searchParams.get($$$A)
+    - pattern: $R.headers.get($$$A)
+    - pattern: $R.headers.$P
+    - pattern: searchParams.$P
+    - pattern: await $R.json()
+    - pattern: await $R.formData()

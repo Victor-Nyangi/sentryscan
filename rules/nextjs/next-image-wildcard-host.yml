@@ -1,0 +1,24 @@
+id: next-image-wildcard-host
+language: Tsx
+severity: warning
+message: "next/image is configured to accept remote images from any host."
+note: |
+  A wildcard hostname turns /_next/image into an open image proxy: anyone can
+  pass an arbitrary URL and have your server fetch it and serve it from your
+  domain. List the specific hostnames you load images from.
+files:
+  - "**/next.config.js"
+  - "**/next.config.mjs"
+  - "**/next.config.ts"
+metadata:
+  cwe: "CWE-918"
+  owasp: "A10:2021"
+  security_severity: 5.5
+  confidence: high
+rule:
+  any:
+    - pattern: "{ hostname: '**' }"
+    - pattern: "{ hostname: \"**\" }"
+    - pattern: "{ hostname: '*' }"
+    - pattern: "{ domains: ['*'] }"
+    - pattern: "{ domains: [\"*\"] }"

@@ -1,0 +1,18 @@
+id: jwt-algorithm-none
+language: Tsx
+severity: error
+message: "JWT verification accepts the 'none' algorithm, which disables signature checking."
+note: |
+  With `none` permitted, a token with an empty signature validates. Pin the
+  algorithm you actually sign with.
+metadata:
+  cwe: "CWE-347"
+  owasp: "A07:2021"
+  security_severity: 9.0
+  confidence: high
+rule:
+  all:
+    - pattern: $O.verify($$$A)
+    - has:
+        stopBy: end
+        regex: "(?i)['\"]none['\"]"

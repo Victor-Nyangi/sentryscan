@@ -1,0 +1,14 @@
+id: prisma-raw-template-concat
+snapshots:
+  "await prisma.$queryRaw('SELECT * FROM u WHERE id = ' + id)\n":
+    labels:
+    - source: prisma.$queryRaw('SELECT * FROM u WHERE id = ' + id)
+      style: primary
+      start: 6
+      end: 58
+  "await prisma.$queryRaw(sql)\n":
+    labels:
+    - source: prisma.$queryRaw(sql)
+      style: primary
+      start: 6
+      end: 27

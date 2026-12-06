@@ -1,0 +1,8 @@
+id: supabase-service-role-public-env
+snapshots:
+  "const k = process.env.NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY\n":
+    labels:
+    - source: process.env.NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY
+      style: primary
+      start: 10
+      end: 59

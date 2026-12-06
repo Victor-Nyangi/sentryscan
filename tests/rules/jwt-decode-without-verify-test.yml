@@ -1,0 +1,7 @@
+id: jwt-decode-without-verify
+valid:
+  - |
+    jwt.verify(token, secret, { algorithms: ['HS256'] })
+invalid:
+  - |
+    const u = jwt.decode(req.headers.authorization)

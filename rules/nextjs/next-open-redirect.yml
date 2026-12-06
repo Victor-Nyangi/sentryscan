@@ -1,0 +1,27 @@
+id: next-open-redirect
+language: Tsx
+severity: warning
+message: "Redirect target is user-controlled - open redirect."
+note: |
+  Attackers use open redirects to make phishing links look like they belong to
+  your domain, and to bypass OAuth redirect_uri allowlists. Accept only a path
+  (reject anything matching `^https?://` or starting `//`) or map the input
+  through a fixed table of allowed destinations.
+metadata:
+  cwe: "CWE-601"
+  owasp: "A01:2021"
+  security_severity: 5.5
+  confidence: high
+rule:
+  any:
+    - pattern: redirect($ARG)
+    - pattern: NextResponse.redirect($ARG)
+    - pattern: res.redirect($ARG)
+constraints:
+  ARG:
+    any:
+      - matches: is-user-input
+      - kind: as_expression
+        has:
+          stopBy: end
+          matches: is-user-input

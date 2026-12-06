@@ -1,0 +1,9 @@
+id: supabase-service-role-public-env
+valid:
+  - |
+    const k = process.env.SUPABASE_SERVICE_ROLE_KEY
+  - |
+    const k = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+invalid:
+  - |
+    const k = process.env.NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY

@@ -1,0 +1,22 @@
+id: cors-wildcard-origin
+language: Tsx
+severity: warning
+message: "Access-Control-Allow-Origin is set to '*'."
+note: |
+  A wildcard origin lets any site read this response. Browsers refuse to combine
+  it with credentials, so if the endpoint also sets
+  Access-Control-Allow-Credentials the CORS request fails outright - and if it
+  does not, authenticated data is still readable by any origin that can reach
+  the endpoint with a bearer token. Echo back a specific allowlisted origin.
+metadata:
+  cwe: "CWE-942"
+  owasp: "A05:2021"
+  security_severity: 6.0
+  confidence: high
+rule:
+  any:
+    - pattern: $O.setHeader('Access-Control-Allow-Origin', '*')
+    - pattern: $O.setHeader("Access-Control-Allow-Origin", "*")
+    - pattern: $O.set('Access-Control-Allow-Origin', '*')
+    - pattern: "{ 'Access-Control-Allow-Origin': '*' }"
+    - pattern: "{ \"Access-Control-Allow-Origin\": \"*\" }"

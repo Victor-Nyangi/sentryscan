@@ -1,0 +1,9 @@
+id: is-server-action-module
+language: Tsx
+rule:
+  kind: program
+  has:
+    kind: expression_statement
+    has:
+      kind: string
+      regex: "^.use server.$"

@@ -1,0 +1,18 @@
+id: prisma-raw-unsafe
+language: Tsx
+severity: error
+message: "Raw SQL is passed to a $queryRawUnsafe/$executeRawUnsafe call - no parameterization."
+note: |
+  The *Unsafe variants exist specifically to skip parameter binding. If any part
+  of this string comes from user input it is a SQL injection. Switch to
+  $queryRaw with a tagged template (`prisma.$queryRaw\`... ${value}\``), which
+  parameterizes interpolations, or use Prisma.sql with Prisma.join.
+metadata:
+  cwe: "CWE-89"
+  owasp: "A03:2021"
+  security_severity: 9.0
+  confidence: high
+rule:
+  any:
+    - pattern: $P.$queryRawUnsafe($$$A)
+    - pattern: $P.$executeRawUnsafe($$$A)

@@ -1,0 +1,11 @@
+id: supabase-auth-admin-client-side
+valid:
+  - |
+    await sb.auth.admin.deleteUser(id)
+  - |
+    'use client'
+    await sb.auth.signOut()
+invalid:
+  - |
+    'use client'
+    await sb.auth.admin.deleteUser(id)

@@ -1,0 +1,7 @@
+id: jwt-algorithm-none
+valid:
+  - |
+    jwt.verify(token, secret, { algorithms: ['HS256'] })
+invalid:
+  - |
+    jwt.verify(token, secret, { algorithms: ['none', 'HS256'] })

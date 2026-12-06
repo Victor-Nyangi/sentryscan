@@ -1,0 +1,25 @@
+id: insecure-random-token
+language: Tsx
+severity: error
+message: "Math.random() is used to build a value named `$NAME` - it is not cryptographically secure."
+note: |
+  Math.random() is seeded predictably and its internal state can be recovered
+  from a handful of outputs, so reset tokens and session IDs built from it are
+  guessable. Use crypto.randomUUID() or crypto.randomBytes(32).toString('hex').
+metadata:
+  cwe: "CWE-338"
+  owasp: "A02:2021"
+  security_severity: 7.0
+  confidence: high
+rule:
+  all:
+    - any:
+        - pattern: const $NAME = $$$BODY
+        - pattern: let $NAME = $$$BODY
+        - pattern: var $NAME = $$$BODY
+    - has:
+        stopBy: end
+        pattern: Math.random()
+constraints:
+  NAME:
+    regex: "(?i)(token|secret|key|nonce|salt|otp|code|password|session|uuid|id$)"

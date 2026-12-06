@@ -1,0 +1,24 @@
+id: next-ssrf-user-controlled-fetch
+snapshots:
+  "const r = await fetch(req.nextUrl.searchParams.get('u'))\n":
+    labels:
+    - source: fetch(req.nextUrl.searchParams.get('u'))
+      style: primary
+      start: 16
+      end: 56
+  "const r = await fetch(req.query.url as string)\n":
+    labels:
+    - source: fetch(req.query.url as string)
+      style: primary
+      start: 16
+      end: 46
+    - source: req.query.url
+      style: secondary
+      start: 22
+      end: 35
+  "const r = await fetch(req.query.url)\n":
+    labels:
+    - source: fetch(req.query.url)
+      style: primary
+      start: 16
+      end: 36

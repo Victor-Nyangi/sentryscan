@@ -1,0 +1,11 @@
+id: cookie-missing-httponly
+valid:
+  - |
+    cookies().set('session_token', v, { httpOnly: true, secure: true })
+  - |
+    cookies().set('theme', v, { secure: true })
+invalid:
+  - |
+    cookies().set('session_token', v, { secure: true })
+  - |
+    cookies().set('session_token', v, { httpOnly: false })

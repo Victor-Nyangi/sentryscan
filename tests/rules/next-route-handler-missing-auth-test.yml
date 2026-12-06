@@ -1,0 +1,22 @@
+id: next-route-handler-missing-auth
+valid:
+  - |
+    export async function GET(req) {
+      const session = await auth()
+      if (!session) return new Response('no', { status: 401 })
+      return Response.json(await prisma.user.findMany())
+    }
+  - |
+    export async function GET(req) {
+      const { user } = await requireAuthenticatedUser('/')
+      return Response.json(await prisma.user.findMany())
+    }
+  - |
+    export async function GET() {
+      return Response.json({ ok: true, ts: Date.now() })
+    }
+invalid:
+  - |
+    export async function GET(req) {
+      return Response.json(await prisma.user.findMany())
+    }

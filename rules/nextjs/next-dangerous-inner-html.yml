@@ -1,0 +1,27 @@
+id: next-dangerous-inner-html
+language: Tsx
+severity: warning
+message: "dangerouslySetInnerHTML receives a value that is not passed through a sanitizer."
+note: |
+  If any part of this string originates from user input, the database, or a CMS,
+  this is a stored XSS sink. Pass it through DOMPurify.sanitize() or render it
+  as text instead.
+metadata:
+  cwe: "CWE-79"
+  owasp: "A03:2021"
+  security_severity: 6.5
+  confidence: medium
+rule:
+  all:
+    - kind: jsx_attribute
+      has:
+        kind: property_identifier
+        regex: "^dangerouslySetInnerHTML$"
+    - not:
+        has:
+          stopBy: end
+          matches: is-sanitizer-call
+    - not:
+        has:
+          stopBy: end
+          kind: string

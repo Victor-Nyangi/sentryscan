@@ -1,0 +1,51 @@
+id: next-route-handler-missing-auth
+language: Tsx
+severity: warning
+message: "Route handler `$METHOD` reads or writes data with no authentication check."
+note: |
+  App Router route handlers are public by default - middleware matchers are easy
+  to scope too narrowly, and a handler reached directly runs with no session.
+  Resolve the caller's identity in the handler itself and return 401/403 before
+  touching data.
+files:
+  - "**/route.ts"
+  - "**/route.tsx"
+  - "**/route.js"
+  - "**/route.jsx"
+ignores:
+  # Endpoints that are public by design, or that authenticate by a mechanism no
+  # session check would show: health probes, OAuth callbacks, provider webhooks
+  # (signature-verified), cron targets (header-verified) and metadata routes.
+  - "**/health/**"
+  - "**/healthz/**"
+  - "**/ping/**"
+  - "**/status/**"
+  - "**/auth/callback/**"
+  - "**/callback/**"
+  - "**/webhook/**"
+  - "**/webhooks/**"
+  - "**/cron/**"
+  - "**/og/**"
+  - "**/sitemap/**"
+  - "**/robots/**"
+  - "**/revalidate/**"
+metadata:
+  cwe: "CWE-862"
+  owasp: "A01:2021"
+  security_severity: 7.0
+  confidence: medium
+rule:
+  all:
+    - any:
+        - pattern: export async function $METHOD($$$P) { $$$BODY }
+        - pattern: export function $METHOD($$$P) { $$$BODY }
+    - has:
+        stopBy: end
+        matches: touches-data
+    - not:
+        has:
+          stopBy: end
+          matches: has-auth-check
+constraints:
+  METHOD:
+    regex: "^(GET|POST|PUT|PATCH|DELETE)$"

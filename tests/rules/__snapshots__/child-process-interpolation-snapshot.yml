@@ -1,0 +1,18 @@
+id: child-process-interpolation
+snapshots:
+  "exec(`convert ${req.query.file}`)\n":
+    labels:
+    - source: exec(`convert ${req.query.file}`)
+      style: primary
+      start: 0
+      end: 33
+    - source: ${req.query.file}
+      style: secondary
+      start: 14
+      end: 31
+  "execSync('rm ' + name)\n":
+    labels:
+    - source: execSync('rm ' + name)
+      style: primary
+      start: 0
+      end: 22

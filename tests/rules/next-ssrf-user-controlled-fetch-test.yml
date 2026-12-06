@@ -1,0 +1,13 @@
+id: next-ssrf-user-controlled-fetch
+valid:
+  - |
+    const r = await fetch('https://api.example.com/v1')
+  - |
+    const r = await fetch(ALLOWED[key])
+invalid:
+  - |
+    const r = await fetch(req.query.url)
+  - |
+    const r = await fetch(req.query.url as string)
+  - |
+    const r = await fetch(req.nextUrl.searchParams.get('u'))

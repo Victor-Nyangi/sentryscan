@@ -1,0 +1,27 @@
+id: next-ssrf-user-controlled-fetch
+language: Tsx
+severity: error
+message: "fetch() target is user-controlled - server-side request forgery."
+note: |
+  A server-side fetch to an attacker-supplied URL can reach cloud metadata
+  endpoints (169.254.169.254), internal services, and localhost admin ports.
+  Validate the URL against an allowlist of hosts before the request.
+metadata:
+  cwe: "CWE-918"
+  owasp: "A10:2021"
+  security_severity: 8.0
+  confidence: high
+rule:
+  any:
+    - pattern: fetch($ARG)
+    - pattern: fetch($ARG, $$$REST)
+    - pattern: axios.get($ARG)
+    - pattern: axios($ARG)
+constraints:
+  ARG:
+    any:
+      - matches: is-user-input
+      - kind: as_expression
+        has:
+          stopBy: end
+          matches: is-user-input

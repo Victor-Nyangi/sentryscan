@@ -1,0 +1,12 @@
+id: next-dangerous-inner-html
+snapshots:
+  "const a = <div dangerouslySetInnerHTML={{ __html: html }} />\n":
+    labels:
+    - source: "dangerouslySetInnerHTML={{ __html: html }}"
+      style: primary
+      start: 15
+      end: 57
+    - source: dangerouslySetInnerHTML
+      style: secondary
+      start: 15
+      end: 38

@@ -1,0 +1,14 @@
+id: next-open-redirect
+snapshots:
+  "redirect(req.searchParams.get('next'))\n":
+    labels:
+    - source: redirect(req.searchParams.get('next'))
+      style: primary
+      start: 0
+      end: 38
+  "res.redirect(req.query.next)\n":
+    labels:
+    - source: res.redirect(req.query.next)
+      style: primary
+      start: 0
+      end: 28

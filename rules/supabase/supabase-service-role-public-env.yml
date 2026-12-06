@@ -1,0 +1,20 @@
+id: supabase-service-role-public-env
+language: Tsx
+severity: error
+message: "Supabase service_role key exposed via NEXT_PUBLIC_. This key bypasses every Row Level Security policy."
+note: |
+  The service_role key is a full-access credential - it ignores RLS entirely.
+  Shipped in the client bundle, anyone who views source can read and write
+  every row in every table. Rotate the key in the Supabase dashboard
+  immediately, then use the anon key on the client and keep service_role on
+  the server only.
+metadata:
+  cwe: "CWE-798"
+  owasp: "A07:2021"
+  security_severity: 9.5
+  confidence: high
+rule:
+  pattern: process.env.$NAME
+constraints:
+  NAME:
+    regex: "(?i)^NEXT_PUBLIC_.*SERVICE_ROLE"

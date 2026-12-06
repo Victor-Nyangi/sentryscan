@@ -1,0 +1,33 @@
+id: cookie-missing-httponly
+language: Tsx
+severity: warning
+message: "Session cookie `$NAME` is set without httpOnly, so page scripts can read it."
+note: |
+  Without httpOnly any XSS on the page can exfiltrate the cookie and replay the
+  session. Set `{ httpOnly: true, secure: true, sameSite: 'lax' }`.
+metadata:
+  cwe: "CWE-1004"
+  owasp: "A05:2021"
+  security_severity: 5.5
+  confidence: medium
+rule:
+  all:
+    - any:
+        - pattern: cookies().set($NAME, $VAL, $OPTS)
+        - pattern: $O.cookies.set($NAME, $VAL, $OPTS)
+        - pattern: cookies().set($NAME, $VAL)
+        - pattern: $O.cookies.set($NAME, $VAL)
+        - pattern: $O.cookie($NAME, $VAL, $OPTS)
+        - pattern: $O.cookie($NAME, $VAL)
+    - any:
+        - not:
+            has:
+              stopBy: end
+              kind: property_identifier
+              regex: "^httpOnly$"
+        - has:
+            stopBy: end
+            pattern: "{ httpOnly: false }"
+constraints:
+  NAME:
+    regex: "(?i)(session|token|auth|jwt|sid)"

@@ -1,0 +1,19 @@
+id: supabase-auth-admin-client-side
+language: Tsx
+severity: error
+message: "supabase.auth.admin.$METHOD() called from a 'use client' module."
+note: |
+  The auth.admin namespace requires the service_role key, so reaching it from a
+  client module means that key is in the browser bundle. Move user management
+  behind a route handler or server action that checks the caller's role first.
+metadata:
+  cwe: "CWE-269"
+  owasp: "A01:2021"
+  security_severity: 9.0
+  confidence: high
+rule:
+  all:
+    - pattern: $CLIENT.auth.admin.$METHOD($$$A)
+    - inside:
+        stopBy: end
+        matches: is-client-module

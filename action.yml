@@ -1,0 +1,112 @@
+name: 'sentryscan'
+description: 'Framework-aware security scanning for Next.js, Supabase and Prisma projects. Annotates PRs and uploads SARIF to GitHub code scanning.'
+author: 'sentryscan'
+branding:
+  icon: 'shield'
+  color: 'purple'
+
+inputs:
+  paths:
+    description: 'Paths to scan, space separated.'
+    required: false
+    default: '.'
+  fail-on:
+    description: 'Fail the job at or above this severity: critical, high, medium, low, none.'
+    required: false
+    default: 'high'
+  version:
+    description: 'Version of sentryscan to run.'
+    required: false
+    default: 'latest'
+  upload-sarif:
+    description: 'Upload results to GitHub code scanning. Needs the security-events: write permission.'
+    required: false
+    default: 'true'
+  annotate:
+    description: 'Annotate the PR diff with inline warnings.'
+    required: false
+    default: 'true'
+  sarif-file:
+    description: 'Where to write the SARIF report.'
+    required: false
+    default: 'sentryscan.sarif'
+
+outputs:
+  findings:
+    description: 'Total number of findings.'
+    value: ${{ steps.scan.outputs.findings }}
+  critical:
+    description: 'Number of critical findings.'
+    value: ${{ steps.scan.outputs.critical }}
+
+runs:
+  using: 'composite'
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+
+    - name: Scan
+      id: scan
+      shell: bash
+      run: |
+        set -o pipefail
+
+        # Always produce the SARIF and the JSON, and never let the scanner's
+        # exit code end the job here: the gate is applied as its own step after
+        # the report has been uploaded, so a failing scan still publishes its
+        # findings.
+        npx --yes sentryscan@${{ inputs.version }} ${{ inputs.paths }} \
+          --format sarif --fail-on none -o "${{ inputs.sarif-file }}"
+
+        npx --yes sentryscan@${{ inputs.version }} ${{ inputs.paths }} \
+          --format json --fail-on none -o sentryscan.json
+
+        if [ "${{ inputs.annotate }}" = "true" ]; then
+          npx --yes sentryscan@${{ inputs.version }} ${{ inputs.paths }} \
+            --format github --fail-on none || true
+        fi
+
+        node -e '
+          const r = require("./sentryscan.json");
+          const n = (s) => r.findings.filter(f => f.severity === s).length;
+          const out = require("fs");
+          out.appendFileSync(process.env.GITHUB_OUTPUT,
+            `findings=${r.findings.length}\ncritical=${n("critical")}\nhigh=${n("high")}\n`);
+
+          const rows = r.findings
+            .sort((a,b) => ({critical:4,high:3,medium:2,low:1,info:0})[b.severity]
+                         - ({critical:4,high:3,medium:2,low:1,info:0})[a.severity])
+            .slice(0, 25)
+            .map(f => `| ${f.severity} | ${f.message.replace(/\|/g,"\\|").slice(0,110)} | \`${f.file}:${f.startLine}\` | \`${f.ruleId}\` |`)
+            .join("\n");
+
+          const summary = r.findings.length === 0
+            ? "## sentryscan\n\nNo security findings.\n"
+            : [
+                "## sentryscan",
+                "",
+                `**${r.findings.length} finding(s)** — ${n("critical")} critical, ${n("high")} high, ${n("medium")} medium`,
+                r.framework.length ? `\nDetected: ${r.framework.join(", ")}` : "",
+                "",
+                "| Severity | Finding | Location | Rule |",
+                "|---|---|---|---|",
+                rows,
+                r.findings.length > 25 ? `\n_…and ${r.findings.length - 25} more. See the Security tab._` : "",
+              ].join("\n");
+
+          out.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + "\n");
+        '
+
+    - name: Upload SARIF
+      if: ${{ inputs.upload-sarif == 'true' && always() }}
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: ${{ inputs.sarif-file }}
+        category: sentryscan
+
+    - name: Apply severity gate
+      shell: bash
+      run: |
+        npx --yes sentryscan@${{ inputs.version }} ${{ inputs.paths }} \
+          --format pretty --fail-on "${{ inputs.fail-on }}"

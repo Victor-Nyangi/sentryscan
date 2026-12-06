@@ -1,0 +1,15 @@
+id: next-route-handler-missing-auth
+snapshots:
+  "export async function GET(req) {\n  return Response.json(await prisma.user.findMany())\n}\n":
+    labels:
+    - source: |-
+        export async function GET(req) {
+          return Response.json(await prisma.user.findMany())
+        }
+      style: primary
+      start: 0
+      end: 87
+    - source: prisma.user.findMany()
+      style: secondary
+      start: 62
+      end: 84

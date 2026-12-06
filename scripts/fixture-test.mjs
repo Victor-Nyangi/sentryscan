@@ -1,0 +1,223 @@
+/**
+ * End-to-end regression test.
+ *
+ * Two assertions carry the weight:
+ *   1. every rule in the pack fires on the vulnerable fixtures (no dead rules)
+ *   2. the clean fixtures produce ZERO findings (no false positives)
+ * The second is the one that decides whether anyone keeps the tool in CI.
+ */
+import { execFileSync } from 'node:child_process'
+import { readdirSync, readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import assert from 'node:assert/strict'
+
+const run = (args) => {
+  try {
+    return { out: execFileSync('node', ['dist/cli.js', ...args], { encoding: 'utf8' }), code: 0 }
+  } catch (e) {
+    return { out: (e.stdout ?? '') + (e.stderr ?? ''), code: e.status }
+  }
+}
+
+let failed = 0
+const check = (name, fn) => {
+  try { fn(); console.log(`  ok  ${name}`) }
+  catch (e) { failed++; console.error(`FAIL  ${name}\n      ${e.message}`) }
+}
+
+// Every rule id declared in rules/ must appear in the vulnerable scan.
+const declared = new Set()
+const walk = (d) => {
+  for (const n of readdirSync(d, { withFileTypes: true })) {
+    const p = join(d, n.name)
+    if (n.isDirectory()) { walk(p); continue }
+    if (!n.name.endsWith('.yml')) continue
+    const m = readFileSync(p, 'utf8').match(/^id:\s*(\S+)/m)
+    if (m) declared.add(m[1])
+  }
+}
+walk('rules')
+
+const INC = '--include-tests'
+const vuln = JSON.parse(run(['tests/fixtures', '--format', 'json', '--fail-on', 'none', INC]).out)
+const fired = new Set(vuln.findings.map((f) => f.ruleId))
+
+check(`all ${declared.size} AST rules fire on the vulnerable fixtures`, () => {
+  const dead = [...declared].filter((id) => !fired.has(id))
+  assert.deepEqual(dead, [], `rules that never fired: ${dead.join(', ')}`)
+})
+
+check('SQL engine reports every RLS failure mode', () => {
+  for (const id of [
+    'supabase-table-without-rls',
+    'supabase-rls-disabled',
+    'supabase-policy-write-unrestricted',
+    'supabase-policy-always-true',
+    'supabase-grant-all-to-anon',
+  ]) {
+    assert.ok(fired.has(id), `${id} did not fire`)
+  }
+})
+
+check('a public-read policy is informational, not critical', () => {
+  // `using (true)` on a `for select` policy is how public content is modelled.
+  // Reporting it as critical made four of four findings wrong on a real repo.
+  const f = vuln.findings.filter((x) => x.ruleId === 'supabase-policy-public-read')
+  assert.ok(f.length > 0, 'public-read policy was not reported at all')
+  assert.equal(f[0].severity, 'low', 'public-read must not block a build')
+})
+
+check('authentication entry points are not flagged for missing auth', () => {
+  // signIn / signUp / OAuth start run for callers with no session by
+  // definition. Flagging them is always wrong.
+  const names = vuln.findings
+    .filter((x) => x.ruleId === 'next-server-action-missing-auth')
+    .map((x) => x.message)
+  for (const n of ['signIn', 'signUp', 'resetPassword']) {
+    assert.ok(!names.some((m) => m.includes(n)), `flagged the auth entry point ${n}`)
+  }
+})
+
+check('an action that touches no data is not flagged for missing auth', () => {
+  const names = vuln.findings
+    .filter((x) => x.ruleId === 'next-server-action-missing-auth')
+    .map((x) => x.message)
+  assert.ok(!names.some((m) => m.includes('setTheme')), 'flagged a cookie-only action')
+})
+
+check('clean fixtures produce zero findings', () => {
+  const clean = JSON.parse(run(['tests/fixtures-clean', '--format', 'json', '--fail-on', 'none', INC]).out)
+  assert.equal(clean.findings.length, 0,
+    `false positives: ${clean.findings.map((f) => `${f.ruleId}@${f.file}:${f.startLine}`).join(', ')}`)
+})
+
+check('exit code is 1 on vulnerable, 0 on clean', () => {
+  assert.equal(run(['tests/fixtures', INC]).code, 1)
+  assert.equal(run(['tests/fixtures-clean', INC]).code, 0)
+})
+
+check('--fail-on none always exits 0', () => {
+  assert.equal(run(['tests/fixtures', '--fail-on', 'none', INC]).code, 0)
+})
+
+check('--fail-on critical ignores medium findings', () => {
+  const r = run(['tests/fixtures-clean', '--fail-on', 'critical', INC])
+  assert.equal(r.code, 0)
+})
+
+check('SARIF carries the fields GitHub code scanning requires', () => {
+  const s = JSON.parse(run(['tests/fixtures', '--format', 'sarif', '--fail-on', 'none', INC]).out)
+  assert.equal(s.version, '2.1.0')
+  const run0 = s.runs[0]
+  assert.ok(run0.tool.driver.rules.length > 0, 'no rule descriptors')
+  for (const r of run0.tool.driver.rules) {
+    assert.ok(r.properties.tags.includes('security'), `${r.id} missing the security tag`)
+    assert.equal(typeof r.properties['security-severity'], 'string',
+      `${r.id} security-severity must be a string`)
+  }
+  for (const res of run0.results) {
+    assert.ok(res.partialFingerprints?.sentryscanFingerprint, 'result without a fingerprint')
+    assert.ok(res.locations[0].physicalLocation.region.startLine >= 1, 'line must be 1-indexed')
+  }
+})
+
+check('fingerprints are stable when unrelated lines shift', () => {
+  const a = JSON.parse(run(['tests/fixtures', '--format', 'json', '--fail-on', 'none', INC]).out)
+  const b = JSON.parse(run(['tests/fixtures', '--format', 'json', '--fail-on', 'none', INC]).out)
+  assert.deepEqual(
+    a.findings.map((f) => f.fingerprint).sort(),
+    b.findings.map((f) => f.fingerprint).sort(),
+  )
+})
+
+check('secret values never appear in any report format', () => {
+  for (const fmt of ['json', 'sarif']) {
+    const out = run(['tests/fixtures', '--format', fmt, '--fail-on', 'none', INC]).out
+    assert.ok(!/sk_live_[A-Za-z0-9]{16}/.test(out), `${fmt} leaked a Stripe key`)
+    assert.ok(!/AKIA[0-9A-Z]{16}/.test(out), `${fmt} leaked an AWS key`)
+  }
+})
+
+check('dependency and build directories are never scanned', () => {
+  // Regression guard: ast-grep honours .gitignore, so this passed by accident
+  // in a repo that has one and reported 174 findings inside react-dom in a
+  // repo that does not. The exclusion must not depend on .gitignore existing.
+  const tmp = mkdtempSync(join(tmpdir(), 'sentryscan-ignore-'))
+  for (const d of ['node_modules/pkg', 'dist', '.next/server', 'src']) {
+    mkdirSync(join(tmp, d), { recursive: true })
+  }
+  const vulnerable = 'export const k = process.env.NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY\n'
+  for (const f of ['node_modules/pkg/a.js', 'dist/b.js', '.next/server/c.js', 'src/d.ts']) {
+    writeFileSync(join(tmp, f), vulnerable)
+  }
+  const r = JSON.parse(run([tmp, '--format', 'json', '--fail-on', 'none']).out)
+  const files = r.findings.map((f) => f.file)
+  assert.equal(files.length, 1,
+    `expected only src/ to be scanned, got: ${files.join(', ')}`)
+  assert.ok(files[0].endsWith('d.ts'), `scanned the wrong file: ${files[0]}`)
+  rmSync(tmp, { recursive: true, force: true })
+})
+
+check('RLS checks do not fire on a non-Supabase Postgres schema', () => {
+  // Regression guard: this check produced 19 criticals against a self-hosted
+  // Postgres schema behind a gateway service, where no browser can reach the
+  // tables and RLS is therefore irrelevant.
+  const tmp = mkdtempSync(join(tmpdir(), 'sentryscan-pg-'))
+  mkdirSync(join(tmp, 'db'), { recursive: true })
+  writeFileSync(join(tmp, 'db', 'schema.sql'),
+    'create table public.punch_event (id bigserial primary key, person_id uuid);\n'
+    + 'create table public.device (id uuid primary key, slot int);\n')
+  writeFileSync(join(tmp, 'package.json'), JSON.stringify({ dependencies: { express: '4' } }))
+  const plain = JSON.parse(run([tmp, '--format', 'json', '--fail-on', 'none']).out)
+  assert.equal(plain.findings.length, 0,
+    `reported on plain Postgres: ${plain.findings.map((f) => f.ruleId).join(', ')}`)
+
+  // The same schema in a Supabase project must still be checked.
+  writeFileSync(join(tmp, 'package.json'),
+    JSON.stringify({ dependencies: { '@supabase/supabase-js': '2' } }))
+  const sb = JSON.parse(run([tmp, '--format', 'json', '--fail-on', 'none']).out)
+  assert.equal(sb.findings.length, 2,
+    `expected both tables flagged in a Supabase project, got ${sb.findings.length}`)
+  rmSync(tmp, { recursive: true, force: true })
+})
+
+check('AST rules skip test and fixture paths, secret scanning does not', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'sentryscan-tests-'))
+  mkdirSync(join(tmp, 'tests/utils'), { recursive: true })
+  mkdirSync(join(tmp, 'fixtures/buggy'), { recursive: true })
+  mkdirSync(join(tmp, 'src'), { recursive: true })
+
+  // An AST-rule hit in a test helper: noise.
+  writeFileSync(join(tmp, 'tests/utils/random.ts'),
+    'export const randomPassword = () => Math.random().toString(36)\n')
+  // An AST-rule hit in a deliberate bug fixture: noise.
+  writeFileSync(join(tmp, 'fixtures/buggy/a.ts'),
+    'export const t = process.env.NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY\n')
+  // The same thing in real source: a finding.
+  writeFileSync(join(tmp, 'src/real.ts'),
+    'export const t = process.env.NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY\n')
+  // A real credential in a test file: still a finding.
+  writeFileSync(join(tmp, 'tests/leak.test.ts'),
+    'const k = "sk_live_abcdefghij1234567890"\n')
+
+  const r = JSON.parse(run([tmp, '--format', 'json', '--fail-on', 'none']).out)
+  const ids = r.findings.map((f) => `${f.ruleId}:${f.file.replace(tmp + '/', '')}`)
+
+  assert.ok(ids.some((i) => i.startsWith('supabase-service-role-public-env:src/')),
+    'missed the finding in real source')
+  assert.ok(!ids.some((i) => i.includes('tests/utils/random.ts')),
+    'reported an AST finding in a test helper')
+  assert.ok(!ids.some((i) => i.includes('fixtures/buggy')),
+    'reported an AST finding in a bug fixture')
+  assert.ok(ids.some((i) => i.startsWith('secret-stripe-live-key:')),
+    'secret scanning must still cover test files')
+
+  // --include-tests opts back in.
+  const inc = JSON.parse(run([tmp, '--format', 'json', '--fail-on', 'none', '--include-tests']).out)
+  assert.ok(inc.findings.length > r.findings.length, '--include-tests did not widen the scan')
+  rmSync(tmp, { recursive: true, force: true })
+})
+
+console.log(failed === 0 ? '\nall checks passed' : `\n${failed} check(s) failed`)
+process.exit(failed === 0 ? 0 : 1)

@@ -1,0 +1,18 @@
+id: cookie-missing-httponly
+snapshots:
+  "cookies().set('session_token', v, { httpOnly: false })\n":
+    labels:
+    - source: "cookies().set('session_token', v, { httpOnly: false })"
+      style: primary
+      start: 0
+      end: 54
+    - source: "{ httpOnly: false }"
+      style: secondary
+      start: 34
+      end: 53
+  "cookies().set('session_token', v, { secure: true })\n":
+    labels:
+    - source: "cookies().set('session_token', v, { secure: true })"
+      style: primary
+      start: 0
+      end: 51

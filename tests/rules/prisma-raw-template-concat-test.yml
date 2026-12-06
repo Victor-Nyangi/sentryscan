@@ -1,0 +1,9 @@
+id: prisma-raw-template-concat
+valid:
+  - |
+    await prisma.$queryRaw`SELECT * FROM u WHERE id = ${id}`
+invalid:
+  - |
+    await prisma.$queryRaw(sql)
+  - |
+    await prisma.$queryRaw('SELECT * FROM u WHERE id = ' + id)

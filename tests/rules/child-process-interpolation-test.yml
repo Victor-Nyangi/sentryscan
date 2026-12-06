@@ -1,0 +1,11 @@
+id: child-process-interpolation
+valid:
+  - |
+    execFile('convert', [file])
+  - |
+    exec('ls -la')
+invalid:
+  - |
+    exec(`convert ${req.query.file}`)
+  - |
+    execSync('rm ' + name)

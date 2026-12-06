@@ -1,0 +1,8 @@
+id: cors-wildcard-origin
+snapshots:
+  "res.setHeader('Access-Control-Allow-Origin', '*')\n":
+    labels:
+    - source: res.setHeader('Access-Control-Allow-Origin', '*')
+      style: primary
+      start: 0
+      end: 49
