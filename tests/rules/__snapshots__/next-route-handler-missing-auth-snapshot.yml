@@ -1,5 +1,21 @@
 id: next-route-handler-missing-auth
 snapshots:
+  "export async function GET(req) {\n  const supabase = await createClient()\n  const { data: { session } } = await supabase.auth.getSession()\n  if (!session) return new Response('no', { status: 401 })\n  return Response.json(await supabase.from('drafts').select('*'))\n}\n":
+    labels:
+    - source: |-
+        export async function GET(req) {
+          const supabase = await createClient()
+          const { data: { session } } = await supabase.auth.getSession()
+          if (!session) return new Response('no', { status: 401 })
+          return Response.json(await supabase.from('drafts').select('*'))
+        }
+      style: primary
+      start: 0
+      end: 264
+    - source: supabase.from('drafts')
+      style: secondary
+      start: 226
+      end: 249
   "export async function GET(req) {\n  return Response.json(await prisma.user.findMany())\n}\n":
     labels:
     - source: |-

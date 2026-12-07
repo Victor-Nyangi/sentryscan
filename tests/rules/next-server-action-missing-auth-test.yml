@@ -51,6 +51,20 @@ valid:
       const supabase = await createClient()
       return supabase.from('audit').insert({ event: 'reset' })
     }
+  - |
+    'use server'
+    export async function del(id) {
+      const supabase = await createClient()
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) throw new Error('no')
+      return supabase.from('posts').delete().eq('id', id)
+    }
+  - |
+    'use server'
+    export async function del(id) {
+      const user = await getCurrentUser()
+      return prisma.post.deleteMany({ where: { id, ownerId: user.id } })
+    }
 invalid:
   - |
     'use server'
@@ -84,4 +98,25 @@ invalid:
     export async function logActivity(event) {
       const supabase = await createClient()
       return supabase.from('activity').insert({ event })
+    }
+  - |
+    'use server'
+    export async function updateBio(id, bio) {
+      const profile = await getUserProfile(id)
+      const supabase = await createClient()
+      return supabase.from('profiles').update({ bio }).eq('id', profile.id)
+    }
+  - |
+    'use server'
+    export async function exportAll() {
+      requireConfigured()
+      return prisma.profile.findMany()
+    }
+  - |
+    'use server'
+    export async function deleteDraft(id) {
+      const supabase = await createClient()
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session) throw new Error('no')
+      return supabase.from('drafts').delete().eq('id', id)
     }

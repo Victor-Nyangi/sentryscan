@@ -98,6 +98,28 @@ check('actions that only start with an auth word are still reported', () => {
   }
 })
 
+check('data fetchers named like user lookups are not auth gates', () => {
+  // has-auth-check counted any get*/load*/check* + User/Account identifier as
+  // a gate, so a data fetch hid a missing check. requireConfigured (an env
+  // check) must stay excluded too.
+  const names = vuln.findings
+    .filter((x) => x.ruleId === 'next-server-action-missing-auth')
+    .map((x) => x.message)
+  for (const n of ['updateBio', 'closeAccount', 'exportAll']) {
+    assert.ok(names.some((m) => m.includes(`\`${n}\``)), `missed the server action ${n}`)
+  }
+})
+
+check('supabase.auth.getSession() is not treated as an auth gate', () => {
+  // Supabase: never trust getSession() on the server; use getUser()/getClaims().
+  const action = vuln.findings.some((f) =>
+    f.ruleId === 'next-server-action-missing-auth' && f.message.includes('`deleteDraft`'))
+  assert.ok(action, 'missed a server action gated only by auth.getSession()')
+  const route = vuln.findings.some((f) =>
+    f.ruleId === 'next-route-handler-missing-auth' && f.file.endsWith('api/drafts/route.ts'))
+  assert.ok(route, 'missed a route handler gated only by auth.getSession()')
+})
+
 check('arrow-function server actions are reported', () => {
   // `export const x = async () => {}` is as much a public endpoint as
   // `export async function x() {}`, and the more common form in practice.

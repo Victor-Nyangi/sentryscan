@@ -35,3 +35,10 @@ invalid:
       await prisma.item.deleteMany({})
       return new Response(null, { status: 204 })
     }
+  - |
+    export async function GET(req) {
+      const supabase = await createClient()
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session) return new Response('no', { status: 401 })
+      return Response.json(await supabase.from('drafts').select('*'))
+    }
