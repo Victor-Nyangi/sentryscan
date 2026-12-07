@@ -61,3 +61,95 @@ snapshots:
       style: secondary
       start: 96
       end: 121
+  "'use server'\nexport const deletePost = async (id) => {\n  await supabase.from('posts').delete().eq('id', id)\n}\n":
+    labels:
+    - source: |-
+        export const deletePost = async (id) => {
+          await supabase.from('posts').delete().eq('id', id)
+        }
+      style: primary
+      start: 13
+      end: 109
+    - source: deletePost
+      style: secondary
+      start: 26
+      end: 36
+    - source: |-
+        async (id) => {
+          await supabase.from('posts').delete().eq('id', id)
+        }
+      style: secondary
+      start: 39
+      end: 109
+    - source: |-
+        deletePost = async (id) => {
+          await supabase.from('posts').delete().eq('id', id)
+        }
+      style: secondary
+      start: 26
+      end: 109
+    - source: |-
+        const deletePost = async (id) => {
+          await supabase.from('posts').delete().eq('id', id)
+        }
+      style: secondary
+      start: 20
+      end: 109
+    - source: |
+        'use server'
+        export const deletePost = async (id) => {
+          await supabase.from('posts').delete().eq('id', id)
+        }
+      style: secondary
+      start: 0
+      end: 110
+    - source: supabase.from('posts')
+      style: secondary
+      start: 63
+      end: 85
+  "'use server'\nexport const purge = async function () {\n  return prisma.post.deleteMany({})\n}\n":
+    labels:
+    - source: |-
+        export const purge = async function () {
+          return prisma.post.deleteMany({})
+        }
+      style: primary
+      start: 13
+      end: 91
+    - source: purge
+      style: secondary
+      start: 26
+      end: 31
+    - source: |-
+        async function () {
+          return prisma.post.deleteMany({})
+        }
+      style: secondary
+      start: 34
+      end: 91
+    - source: |-
+        purge = async function () {
+          return prisma.post.deleteMany({})
+        }
+      style: secondary
+      start: 26
+      end: 91
+    - source: |-
+        const purge = async function () {
+          return prisma.post.deleteMany({})
+        }
+      style: secondary
+      start: 20
+      end: 91
+    - source: |
+        'use server'
+        export const purge = async function () {
+          return prisma.post.deleteMany({})
+        }
+      style: secondary
+      start: 0
+      end: 92
+    - source: prisma.post.deleteMany({})
+      style: secondary
+      start: 63
+      end: 89

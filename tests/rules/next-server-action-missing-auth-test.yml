@@ -30,6 +30,15 @@ valid:
     export async function del(id) {
       return prisma.user.delete({ where: { id } })
     }
+  - |
+    'use server'
+    export const del = async (id) => {
+      const session = await auth()
+      if (!session) throw new Error('no')
+      return prisma.user.delete({ where: { id } })
+    }
+  - |
+    export const del = async (id) => prisma.user.delete({ where: { id } })
 invalid:
   - |
     'use server'
@@ -41,4 +50,14 @@ invalid:
     export async function readAll() {
       const supabase = await createClient()
       return supabase.from('profiles').select('*')
+    }
+  - |
+    'use server'
+    export const deletePost = async (id) => {
+      await supabase.from('posts').delete().eq('id', id)
+    }
+  - |
+    'use server'
+    export const purge = async function () {
+      return prisma.post.deleteMany({})
     }

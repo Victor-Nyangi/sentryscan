@@ -34,3 +34,10 @@ export async function listMine() {
   const { supabase, user } = await requireAuthenticatedUser('/')
   return supabase.from('items').select('*').eq('user_id', user.id)
 }
+
+// The arrow form, gated.
+export const deletePost = async (id: string) => {
+  const session = await auth()
+  if (!session) throw new Error('Unauthorized')
+  return prisma.post.delete({ where: { id, authorId: session.user.id } })
+}

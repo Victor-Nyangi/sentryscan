@@ -13,3 +13,45 @@ snapshots:
       style: secondary
       start: 62
       end: 84
+  "export const DELETE = async (req) => {\n  await prisma.item.deleteMany({})\n  return new Response(null, { status: 204 })\n}\n":
+    labels:
+    - source: |-
+        export const DELETE = async (req) => {
+          await prisma.item.deleteMany({})
+          return new Response(null, { status: 204 })
+        }
+      style: primary
+      start: 0
+      end: 120
+    - source: DELETE
+      style: secondary
+      start: 13
+      end: 19
+    - source: |-
+        async (req) => {
+          await prisma.item.deleteMany({})
+          return new Response(null, { status: 204 })
+        }
+      style: secondary
+      start: 22
+      end: 120
+    - source: |-
+        DELETE = async (req) => {
+          await prisma.item.deleteMany({})
+          return new Response(null, { status: 204 })
+        }
+      style: secondary
+      start: 13
+      end: 120
+    - source: |-
+        const DELETE = async (req) => {
+          await prisma.item.deleteMany({})
+          return new Response(null, { status: 204 })
+        }
+      style: secondary
+      start: 7
+      end: 120
+    - source: prisma.item.deleteMany({})
+      style: secondary
+      start: 47
+      end: 73

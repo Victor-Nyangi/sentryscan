@@ -87,6 +87,23 @@ check('an action that touches no data is not flagged for missing auth', () => {
   assert.ok(!names.some((m) => m.includes('setTheme')), 'flagged a cookie-only action')
 })
 
+check('arrow-function server actions are reported', () => {
+  // `export const x = async () => {}` is as much a public endpoint as
+  // `export async function x() {}`, and the more common form in practice.
+  const names = vuln.findings
+    .filter((x) => x.ruleId === 'next-server-action-missing-auth')
+    .map((x) => x.message)
+  for (const n of ['deletePost', 'purgePosts']) {
+    assert.ok(names.some((m) => m.includes(`\`${n}\``)), `missed the server action ${n}`)
+  }
+})
+
+check('arrow-function route handlers are reported', () => {
+  const hits = vuln.findings.filter((x) => x.ruleId === 'next-route-handler-missing-auth')
+  assert.ok(hits.some((f) => f.file.endsWith('api/items/route.ts') && f.message.includes('`DELETE`')),
+    'missed `export const DELETE = async (req) => ...`')
+})
+
 check('clean fixtures produce zero findings', () => {
   const clean = JSON.parse(run(['tests/fixtures-clean', '--format', 'json', '--fail-on', 'none', INC]).out)
   assert.equal(clean.findings.length, 0,
