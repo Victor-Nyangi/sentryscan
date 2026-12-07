@@ -1,5 +1,28 @@
 id: next-server-action-missing-auth
 snapshots:
+  "'use server'\nexport async function confirmOrder(id) {\n  const supabase = await createClient()\n  return supabase.from('orders').update({ status: 'confirmed' }).eq('id', id)\n}\n":
+    labels:
+    - source: |-
+        export async function confirmOrder(id) {
+          const supabase = await createClient()
+          return supabase.from('orders').update({ status: 'confirmed' }).eq('id', id)
+        }
+      style: primary
+      start: 13
+      end: 173
+    - source: |
+        'use server'
+        export async function confirmOrder(id) {
+          const supabase = await createClient()
+          return supabase.from('orders').update({ status: 'confirmed' }).eq('id', id)
+        }
+      style: secondary
+      start: 0
+      end: 174
+    - source: supabase.from('orders')
+      style: secondary
+      start: 103
+      end: 126
   "'use server'\nexport async function del(id) {\n  return db.delete(id)\n}\n":
     labels:
     - source: |-
@@ -38,6 +61,29 @@ snapshots:
       style: secondary
       start: 54
       end: 91
+  "'use server'\nexport async function logActivity(event) {\n  const supabase = await createClient()\n  return supabase.from('activity').insert({ event })\n}\n":
+    labels:
+    - source: |-
+        export async function logActivity(event) {
+          const supabase = await createClient()
+          return supabase.from('activity').insert({ event })
+        }
+      style: primary
+      start: 13
+      end: 150
+    - source: |
+        'use server'
+        export async function logActivity(event) {
+          const supabase = await createClient()
+          return supabase.from('activity').insert({ event })
+        }
+      style: secondary
+      start: 0
+      end: 151
+    - source: supabase.from('activity')
+      style: secondary
+      start: 105
+      end: 130
   "'use server'\nexport async function readAll() {\n  const supabase = await createClient()\n  return supabase.from('profiles').select('*')\n}\n":
     labels:
     - source: |-

@@ -87,6 +87,17 @@ check('an action that touches no data is not flagged for missing auth', () => {
   assert.ok(!names.some((m) => m.includes('setTheme')), 'flagged a cookie-only action')
 })
 
+check('actions that only start with an auth word are still reported', () => {
+  // The entry-point exclusion used to be a bare prefix list, so ordinary
+  // writes such as confirmOrder or logActivity were never reported.
+  const names = vuln.findings
+    .filter((x) => x.ruleId === 'next-server-action-missing-auth')
+    .map((x) => x.message)
+  for (const n of ['confirmOrder', 'authorizeRefund', 'registerPayment', 'signContract', 'logActivity']) {
+    assert.ok(names.some((m) => m.includes(`\`${n}\``)), `missed the server action ${n}`)
+  }
+})
+
 check('arrow-function server actions are reported', () => {
   // `export const x = async () => {}` is as much a public endpoint as
   // `export async function x() {}`, and the more common form in practice.

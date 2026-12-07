@@ -52,5 +52,11 @@ constraints:
     # Authentication entry points are public by definition: sign-in, sign-up,
     # OAuth start, password reset and email confirmation all run for callers
     # who have no session yet. Flagging them is always wrong.
+    #
+    # Matched as WHOLE names (an optional handle/submit prefix and an optional
+    # Action/Handler suffix aside), never as bare prefixes: a prefix list also
+    # excused `confirmOrder`, `authorizeRefund`, `registerPayment`,
+    # `signContract` and `logActivity`, which are ordinary data writes.
+    # Only oauth*/sso* stay prefix-matched; nothing else starts that way.
     not:
-      regex: "(?i)^(sign|log|register|auth|oauth|sso|reset|forgot|resend|confirm|verifyEmail|magic|callback|subscribe|unsubscribe|contact|waitlist)"
+      regex: "(?i)^(handle|submit)?(((sign(in|up|out)|log(in|out)|register)(user|account)?(with[a-z]+)?)|((reset|forgot|forgotten)password)|(request(password)?reset)|(resend(verification|confirmation|otp)?(email|link|code)?)|(confirm(email|signup|account))|(verify(email|otp))|((send)?magiclink)|((oauth|sso)[a-z0-9]*)|((auth|oauth|sso)?callback)|((un)?subscribe(to)?(newsletter|email|emails)?)|((send|submit)?contact(form|us|message)?)|((join)?waitlist))(action|handler)?$"

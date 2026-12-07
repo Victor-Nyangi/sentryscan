@@ -39,6 +39,18 @@ valid:
     }
   - |
     export const del = async (id) => prisma.user.delete({ where: { id } })
+  - |
+    'use server'
+    export async function signInWithGoogleAction() {
+      const supabase = await createClient()
+      return supabase.from('audit').insert({ event: 'oauth' })
+    }
+  - |
+    'use server'
+    export const resetPasswordAction = async (formData) => {
+      const supabase = await createClient()
+      return supabase.from('audit').insert({ event: 'reset' })
+    }
 invalid:
   - |
     'use server'
@@ -60,4 +72,16 @@ invalid:
     'use server'
     export const purge = async function () {
       return prisma.post.deleteMany({})
+    }
+  - |
+    'use server'
+    export async function confirmOrder(id) {
+      const supabase = await createClient()
+      return supabase.from('orders').update({ status: 'confirmed' }).eq('id', id)
+    }
+  - |
+    'use server'
+    export async function logActivity(event) {
+      const supabase = await createClient()
+      return supabase.from('activity').insert({ event })
     }
