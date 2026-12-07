@@ -65,6 +65,17 @@ valid:
       const user = await getCurrentUser()
       return prisma.post.deleteMany({ where: { id, ownerId: user.id } })
     }
+  - |
+    'use server'
+    export async function markPaid(id) {
+      const user = await requireUser()
+      return prisma.invoice.update({ where: { id, ownerId: user.id }, data: { paid: true } })
+    }
+  - |
+    'use server'
+    export async function clearTheme() {
+      cookies().delete('theme')
+    }
 invalid:
   - |
     'use server'
@@ -119,4 +130,14 @@ invalid:
       const { data: { session } } = await supabase.auth.getSession()
       if (!session) throw new Error('no')
       return supabase.from('drafts').delete().eq('id', id)
+    }
+  - |
+    'use server'
+    export async function markPaid(id) {
+      return prisma.invoice.update({ where: { id }, data: { paid: true } })
+    }
+  - |
+    'use server'
+    export async function addNote(text) {
+      return prisma.note.create({ data: { text }, select: { id: true } })
     }

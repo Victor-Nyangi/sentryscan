@@ -120,6 +120,17 @@ check('supabase.auth.getSession() is not treated as an auth gate', () => {
   assert.ok(route, 'missed a route handler gated only by auth.getSession()')
 })
 
+check('Prisma writes with several keys count as data access', () => {
+  // touches-data matched only single-key objects, so update({ where, data })
+  // and create({ data, select }) made an action look like it touched nothing.
+  const names = vuln.findings
+    .filter((x) => x.ruleId === 'next-server-action-missing-auth')
+    .map((x) => x.message)
+  for (const n of ['markInvoicePaid', 'addNote']) {
+    assert.ok(names.some((m) => m.includes(`\`${n}\``)), `missed the server action ${n}`)
+  }
+})
+
 check('arrow-function server actions are reported', () => {
   // `export const x = async () => {}` is as much a public endpoint as
   // `export async function x() {}`, and the more common form in practice.
