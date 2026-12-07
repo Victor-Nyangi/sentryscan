@@ -1,5 +1,15 @@
 id: next-dangerous-inner-html
 snapshots:
+  "const a = <div dangerouslySetInnerHTML={{ __html: `<b>${name}</b>` }} />\n":
+    labels:
+    - source: "dangerouslySetInnerHTML={{ __html: `<b>${name}</b>` }}"
+      style: primary
+      start: 15
+      end: 69
+    - source: dangerouslySetInnerHTML
+      style: secondary
+      start: 15
+      end: 38
   "const a = <div dangerouslySetInnerHTML={{ __html: html }} />\n":
     labels:
     - source: "dangerouslySetInnerHTML={{ __html: html }}"
@@ -10,3 +20,23 @@ snapshots:
       style: secondary
       start: 15
       end: 38
+  "const a = <div dangerouslySetInnerHTML={{ __html: post.body || '' }} />\n":
+    labels:
+    - source: "dangerouslySetInnerHTML={{ __html: post.body || '' }}"
+      style: primary
+      start: 15
+      end: 68
+    - source: dangerouslySetInnerHTML
+      style: secondary
+      start: 15
+      end: 38
+  "const a = <script dangerouslySetInnerHTML={{ __html: JS_FLAG }} />\n":
+    labels:
+    - source: "dangerouslySetInnerHTML={{ __html: JS_FLAG }}"
+      style: primary
+      start: 18
+      end: 63
+    - source: dangerouslySetInnerHTML
+      style: secondary
+      start: 18
+      end: 41

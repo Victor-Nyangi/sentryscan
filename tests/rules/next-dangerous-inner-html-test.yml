@@ -4,6 +4,16 @@ valid:
     const a = <div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(html) }} />
   - |
     const a = <div>{html}</div>
+  - |
+    const a = <div dangerouslySetInnerHTML={{ __html: '<br/>' }} />
+  - |
+    const a = <div dangerouslySetInnerHTML={{ __html: `<b>static</b>` }} />
 invalid:
   - |
     const a = <div dangerouslySetInnerHTML={{ __html: html }} />
+  - |
+    const a = <div dangerouslySetInnerHTML={{ __html: post.body || '' }} />
+  - |
+    const a = <div dangerouslySetInnerHTML={{ __html: `<b>${name}</b>` }} />
+  - |
+    const a = <script dangerouslySetInnerHTML={{ __html: JS_FLAG }} />

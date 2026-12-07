@@ -137,6 +137,15 @@ check('arrow-function route handlers are reported', () => {
     'missed `export const DELETE = async (req) => ...`')
 })
 
+check('a string-literal fallback does not hide dangerouslySetInnerHTML', () => {
+  // Any string literal inside the attribute used to suppress the rule, so
+  // `__html: post.body || ''` was missed because of the '' fallback.
+  const hit = vuln.findings.find((f) =>
+    f.ruleId === 'next-dangerous-inner-html' && f.file.endsWith('posts/page.tsx'))
+  assert.ok(hit, 'missed `__html: post.body || \'\'`')
+  assert.equal(hit.severity, 'medium')
+})
+
 check('clean fixtures produce zero findings', () => {
   const clean = JSON.parse(run(['tests/fixtures-clean', '--format', 'json', '--fail-on', 'none', INC]).out)
   assert.equal(clean.findings.length, 0,
