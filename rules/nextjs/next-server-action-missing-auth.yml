@@ -15,7 +15,17 @@ metadata:
 rule:
   all:
     - any:
-        - pattern: export async function $NAME($$$P) { $$$BODY }
+        # An exported function declaration, matched structurally rather than
+        # by a `function $NAME($$$P) { $$$BODY }` pattern: that pattern does
+        # not match a declaration with a return type (`: Promise<void>`) or
+        # type parameters, which hid most real-world actions.
+        - kind: export_statement
+          has:
+            field: declaration
+            kind: function_declaration
+            has:
+              field: name
+              pattern: $NAME
         # `export const name = async (...) => ...` and
         # `export const name = async function (...) {...}` are server actions
         # too, and the arrow form is the more common one in practice.

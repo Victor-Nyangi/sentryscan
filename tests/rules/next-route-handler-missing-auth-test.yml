@@ -25,6 +25,11 @@ valid:
     export const GET = withAuth(async (req) => Response.json(await prisma.item.findMany()))
   - |
     export const helper = async () => prisma.item.findMany()
+  - |
+    export async function GET(req: Request): Promise<Response> {
+      const user = await requireUser()
+      return Response.json(await prisma.project.findMany({ where: { ownerId: user.id } }))
+    }
 invalid:
   - |
     export async function GET(req) {
@@ -41,4 +46,13 @@ invalid:
       const { data: { session } } = await supabase.auth.getSession()
       if (!session) return new Response('no', { status: 401 })
       return Response.json(await supabase.from('drafts').select('*'))
+    }
+  - |
+    export async function GET(req: Request): Promise<Response> {
+      return Response.json(await prisma.project.findMany())
+    }
+  - |
+    export function POST(req: Request): Response {
+      prisma.project.deleteMany({})
+      return new Response(null)
     }

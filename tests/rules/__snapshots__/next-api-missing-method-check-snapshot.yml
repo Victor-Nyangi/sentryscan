@@ -9,3 +9,34 @@ snapshots:
       style: primary
       start: 0
       end: 78
+    - source: handler
+      style: secondary
+      start: 30
+      end: 37
+    - source: |-
+        async function handler(req, res) {
+          res.json(await db.all())
+        }
+      style: secondary
+      start: 15
+      end: 78
+  "export default async function handler(req: NextApiRequest, res: NextApiResponse): Promise<void> {\n  res.json(await db.all())\n}\n":
+    labels:
+    - source: |-
+        export default async function handler(req: NextApiRequest, res: NextApiResponse): Promise<void> {
+          res.json(await db.all())
+        }
+      style: primary
+      start: 0
+      end: 126
+    - source: handler
+      style: secondary
+      start: 30
+      end: 37
+    - source: |-
+        async function handler(req: NextApiRequest, res: NextApiResponse): Promise<void> {
+          res.json(await db.all())
+        }
+      style: secondary
+      start: 15
+      end: 126

@@ -198,6 +198,21 @@ check('route handlers without auth warn at medium, below the default gate', () =
   }
 })
 
+check('functions with return-type annotations are matched', () => {
+  // `function a(): Promise<void>` did not match `function $NAME($$$P) { $$$BODY }`,
+  // so 17 of 29 actions and handlers in real repos were never checked.
+  const actions = vuln.findings
+    .filter((f) => f.ruleId === 'next-server-action-missing-auth')
+    .map((f) => f.message)
+  for (const n of ['archiveProject', 'removeRecord']) {
+    assert.ok(actions.some((m) => m.includes(`\`${n}\``)), `missed the typed server action ${n}`)
+  }
+  assert.ok(vuln.findings.some((f) => f.ruleId === 'next-route-handler-missing-auth'
+    && f.file.endsWith('api/typed/route.ts')), 'missed a typed route handler')
+  assert.ok(vuln.findings.some((f) => f.ruleId === 'next-api-missing-method-check'
+    && f.file.endsWith('api/typed/[id].ts')), 'missed a typed Pages API handler')
+})
+
 check('clean fixtures produce zero findings', () => {
   const clean = JSON.parse(run(['tests/fixtures-clean', '--format', 'json', '--fail-on', 'none', INC]).out)
   assert.equal(clean.findings.length, 0,
