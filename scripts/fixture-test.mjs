@@ -463,5 +463,34 @@ check('a baselined secret does not hide a different key at the same column', () 
   rmSync(tmp, { recursive: true, force: true })
 })
 
+check('SQL findings point at the line where the statement starts', () => {
+  // The start line was recorded before leading whitespace and comments were
+  // skipped, so a policy was reported on the blank line above it.
+  const tmp = mkdtempSync(join(tmpdir(), 'sentryscan-sqlline-'))
+  mkdirSync(join(tmp, 'supabase/migrations'), { recursive: true })
+  writeFileSync(join(tmp, 'package.json'), JSON.stringify({ dependencies: { '@supabase/supabase-js': '2' } }))
+  writeFileSync(join(tmp, 'supabase/migrations/0001.sql'), [
+    '-- header comment',                                   // 1
+    'create table public.a (id int);',                     // 2
+    '',                                                    // 3
+    '-- the policies',                                     // 4
+    '/* a block',                                          // 5
+    '   comment */',                                       // 6
+    'create policy "p1" on public.a',                      // 7
+    '  using (true);',                                     // 8
+    '',                                                    // 9
+    'alter table public.b disable row level security;',    // 10
+    '',
+  ].join('\n'))
+  const r = JSON.parse(run([tmp, '--format', 'json', '--fail-on', 'none']).out)
+  const at = Object.fromEntries(r.findings.map((f) => [f.ruleId, f.startLine]))
+  assert.deepEqual(at, {
+    'supabase-table-without-rls': 2,
+    'supabase-policy-always-true': 7,
+    'supabase-rls-disabled': 10,
+  })
+  rmSync(tmp, { recursive: true, force: true })
+})
+
 console.log(failed === 0 ? '\nall checks passed' : `\n${failed} check(s) failed`)
 process.exit(failed === 0 ? 0 : 1)

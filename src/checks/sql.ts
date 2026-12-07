@@ -36,25 +36,29 @@ function statements(file: string, raw: string): Stmt[] {
   let startLine = 1
   let line = 1
   let inDollar = false
+  // Whether the current statement has reached its first non-whitespace
+  // character yet.
+  let started = false
 
   for (let i = 0; i < clean.length; i++) {
     const ch = clean[i]
-    if (clean.startsWith('$$', i)) { inDollar = !inDollar; buf += '$$'; i++; continue }
+    if (clean.startsWith('$$', i)) {
+      if (!started) { startLine = line; started = true }
+      inDollar = !inDollar; buf += '$$'; i++; continue
+    }
     if (ch === '\n') line++
     if (ch === ';' && !inDollar) {
       const text = buf.trim()
       if (text) out.push({ text, lower: text.toLowerCase(), file, line: startLine, raw: rawLines[startLine - 1] ?? text })
       buf = ''
-      startLine = line + (clean[i + 1] === '\n' ? 1 : 0)
-      // Skip forward to the next non-whitespace so the recorded line is the
-      // statement's own first line, not the blank line after the semicolon.
-      let k = i + 1
-      let l = line
-      while (k < clean.length && /\s/.test(clean[k])) { if (clean[k] === '\n') l++; k++ }
-      startLine = l
+      started = false
       continue
     }
-    if (!buf) startLine = line
+    // A statement's line is the line of its first non-whitespace character.
+    // Comments are already blanked out of `clean`, so this also skips them.
+    // (Recording it on the first character of any kind pointed findings at
+    // the blank line or comment before the statement.)
+    if (!started && !/\s/.test(ch)) { startLine = line; started = true }
     buf += ch
   }
   const tail = buf.trim()
