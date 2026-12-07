@@ -300,7 +300,7 @@ check('AST rules skip test and fixture paths, secret scanning does not', () => {
     'export const t = process.env.NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY\n')
   // A real credential in a test file: still a finding.
   writeFileSync(join(tmp, 'tests/leak.test.ts'),
-    'const k = "sk_live_abcdefghij1234567890"\n')
+    'const k = "sk_live_abcdefghij1234567890"\n') // sentryscan-ignore: synthetic test key
 
   const r = JSON.parse(run([tmp, '--format', 'json', '--fail-on', 'none']).out)
   const ids = r.findings.map((f) => `${f.ruleId}:${f.file.replace(tmp + '/', '')}`)
@@ -392,7 +392,7 @@ check('git-ignored files are not reported as committed', () => {
   mkdirSync(join(tmp, 'src'), { recursive: true })
   mkdirSync(join(tmp, 'generated'), { recursive: true })
   writeFileSync(join(tmp, '.gitignore'), '.env.local\ngenerated/\n')
-  const key = 'AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE\n'
+  const key = 'AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE\n' // sentryscan-ignore: AWS docs example key
   writeFileSync(join(tmp, '.env.local'), key)
   // Untracked but not ignored: it would be committed by `git add .`.
   writeFileSync(join(tmp, 'config.env'), key)
@@ -424,11 +424,11 @@ check('a baselined secret does not hide a different key at the same column', () 
   const tmp = mkdtempSync(join(tmpdir(), 'sentryscan-fp-'))
   const file = join(tmp, 'config.ts')
   const baseline = join(tmp, 'baseline.json')
-  writeFileSync(file, 'export const key = "AKIAIOSFODNN7EXAMPLE"\n')
+  writeFileSync(file, 'export const key = "AKIAIOSFODNN7EXAMPLE"\n') // sentryscan-ignore: AWS docs example key
   run([tmp, '--fail-on', 'none', '--write-baseline', baseline])
   assert.equal(run([tmp, '--baseline', baseline, '--fail-on', 'critical']).code, 0,
     'the baselined key itself must stay suppressed')
-  writeFileSync(file, 'export const key = "AKIAI44QH8DHBEXAMPLE"\n')
+  writeFileSync(file, 'export const key = "AKIAI44QH8DHBEXAMPLE"\n') // sentryscan-ignore: AWS docs example key
   const after = JSON.parse(run([tmp, '--baseline', baseline, '--format', 'json', '--fail-on', 'none']).out)
   assert.ok(after.findings.some((f) => f.ruleId === 'secret-aws-access-key'),
     'a new key at the same column was hidden by the baseline')
