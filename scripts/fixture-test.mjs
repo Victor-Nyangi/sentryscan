@@ -146,6 +146,36 @@ check('a string-literal fallback does not hide dangerouslySetInnerHTML', () => {
   assert.equal(hit.severity, 'medium')
 })
 
+const cleanScan = JSON.parse(run(['tests/fixtures-clean', '--format', 'json', '--fail-on', 'none', INC]).out)
+
+check('alter table IF EXISTS / ONLY are read as the named table', () => {
+  // The regex used to read `if` (or `only`) as the table name, so a table
+  // whose RLS was enabled that way was reported critical.
+  const missing = cleanScan.findings.filter((f) => f.ruleId === 'supabase-table-without-rls')
+  assert.deepEqual(missing.map((f) => f.message), [], 'RLS enabled with IF EXISTS / ONLY not recognised')
+  const disabled = vuln.findings
+    .filter((f) => f.ruleId === 'supabase-rls-disabled')
+    .map((f) => f.message)
+  for (const t of ['invoices', 'receipts']) {
+    assert.ok(disabled.some((m) => m.includes(`\`${t}\``)), `missed RLS disabled on ${t}`)
+  }
+  assert.ok(!vuln.findings.some((f) => f.ruleId === 'supabase-table-without-rls' && f.message.includes('`ledger`')),
+    'ledger has RLS enabled via ALTER TABLE ONLY')
+})
+
+check('using (true) scoped only to service_role is not critical', () => {
+  // service_role, postgres and supabase_admin bypass RLS, so such a policy
+  // grants nothing. Client roles with using (true) stay critical.
+  const policies = cleanScan.findings.filter((f) => f.ruleId.startsWith('supabase-policy-'))
+  assert.deepEqual(policies.map((f) => f.message), [], 'flagged a policy for RLS-bypassing roles')
+  const crit = vuln.findings
+    .filter((f) => f.ruleId === 'supabase-policy-always-true' && f.severity === 'critical')
+    .map((f) => f.message)
+  for (const n of ['anon ledger', 'mixed ledger']) {
+    assert.ok(crit.some((m) => m.includes(`"${n}"`)), `policy "${n}" must stay critical`)
+  }
+})
+
 check('clean fixtures produce zero findings', () => {
   const clean = JSON.parse(run(['tests/fixtures-clean', '--format', 'json', '--fail-on', 'none', INC]).out)
   assert.equal(clean.findings.length, 0,

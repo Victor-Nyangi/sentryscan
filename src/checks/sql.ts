@@ -115,6 +115,27 @@ export function isSupabaseProject(root: string): boolean {
 const SUPABASE_SQL_SIGNAL =
   /\bauth\.(uid|jwt|role|users)\b|\bto\s+(anon|authenticated|service_role)\b|\bservice_role\b|\bextensions\.|\bstorage\.objects\b/i
 
+/** `alter table [if exists] [only] <name> [*]`, capturing the name. */
+const ALTER_TABLE = 'alter\\s+table\\s+(?:if\\s+exists\\s+)?(?:only\\s+)?([a-z0-9_".]+)(?:\\s*\\*)?'
+const ENABLE_RLS = new RegExp(`^${ALTER_TABLE}\\s+enable\\s+row\\s+level\\s+security`)
+const DISABLE_RLS = new RegExp(`^${ALTER_TABLE}\\s+disable\\s+row\\s+level\\s+security`)
+
+/** Roles that bypass Row Level Security, so a policy scoped to them alone
+ *  cannot widen anyone's access. */
+const RLS_BYPASS_ROLES = new Set(['service_role', 'postgres', 'supabase_admin'])
+
+/** True when the policy's `to` list names only RLS-bypassing roles. A policy
+ *  with no `to` clause applies to PUBLIC, so it never qualifies. */
+function policyRolesBypassRls(lowerStmt: string): boolean {
+  // Drop the policy name first so a name containing "to" cannot be read as
+  // the role list.
+  const rest = lowerStmt.replace(/^create\s+policy\s+("[^"]*"|\S+)/, '')
+  const m = rest.match(/\bto\s+((?:"?[a-z0-9_]+"?\s*,\s*)*"?[a-z0-9_]+"?)/)
+  if (!m) return false
+  const roles = m[1].split(',').map((r) => r.trim().replace(/"/g, ''))
+  return roles.length > 0 && roles.every((r) => RLS_BYPASS_ROLES.has(r))
+}
+
 export function scanSql(files: string[], projectIsSupabase = true): Finding[] {
   const findings: Finding[] = []
   const created = new Map<string, Stmt>()
@@ -143,10 +164,12 @@ export function scanSql(files: string[], projectIsSupabase = true): Finding[] {
         if (!t.includes('.')) created.set(t, s)
       }
 
-      const en = l.match(/^alter\s+table\s+([a-z0-9_".]+)\s+enable\s+row\s+level\s+security/)
+      // ALTER TABLE [ IF EXISTS ] [ ONLY ] name [ * ]: without the optional
+      // words, `alter table if exists notes ...` read `if` as the table name.
+      const en = l.match(ENABLE_RLS)
       if (en) rlsEnabled.add(norm(en[1]))
 
-      const dis = l.match(/^alter\s+table\s+([a-z0-9_".]+)\s+disable\s+row\s+level\s+security/)
+      const dis = l.match(DISABLE_RLS)
       if (dis) rlsDisabled.set(norm(dis[1]), s)
 
       if (/^grant\s+all\b/.test(l) && /\bto\s+[^;]*\b(anon|public)\b/.test(l)) {
@@ -160,6 +183,11 @@ export function scanSql(files: string[], projectIsSupabase = true): Finding[] {
       }
 
       if (!/^create\s+policy/.test(l)) continue
+
+      // A policy that applies only to roles which bypass RLS anyway
+      // (service_role, postgres, supabase_admin) grants nothing new, so
+      // `using (true)` on it is not a finding.
+      if (policyRolesBypassRls(l)) continue
 
       // An omitted `for` clause means FOR ALL, which is the permissive default.
       const forMatch = l.match(/\bfor\s+(all|select|insert|update|delete)\b/)
