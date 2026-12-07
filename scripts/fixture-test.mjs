@@ -492,5 +492,30 @@ check('SQL findings point at the line where the statement starts', () => {
   rmSync(tmp, { recursive: true, force: true })
 })
 
+check('a committed .env file is reported at low, without its content', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'sentryscan-envfile-'))
+  execFileSync('git', ['init', '-q'], { cwd: tmp })
+  writeFileSync(join(tmp, '.gitignore'), '.env.local\n')
+  const marker = 'MARKER_VALUE_d41d8cd9'
+  for (const f of ['.env', '.env.production', '.env.local', '.env.example', '.env.sample', '.env.template', '.env.dist', '.envrc']) {
+    writeFileSync(join(tmp, f), `APP_NAME=${marker}\n`)
+  }
+  const out = run([tmp, '--format', 'json', '--fail-on', 'none']).out
+  const r = JSON.parse(out)
+  const env = r.findings.filter((f) => f.ruleId === 'env-file-committed')
+  assert.deepEqual(env.map((f) => f.file.replace(tmp + '/', '')).sort(), ['.env', '.env.production'],
+    'only real env files that git would commit are reported')
+  for (const f of env) {
+    assert.equal(f.severity, 'low')
+    assert.equal(f.cwe, 'CWE-538')
+    assert.equal(f.message, 'Environment file committed to the repository.')
+  }
+  for (const fmt of ['json', 'sarif', 'pretty']) {
+    const o = run([tmp, '--format', fmt, '--fail-on', 'none']).out
+    assert.ok(!o.includes(marker), `${fmt} output echoed env file content`)
+  }
+  rmSync(tmp, { recursive: true, force: true })
+})
+
 console.log(failed === 0 ? '\nall checks passed' : `\n${failed} check(s) failed`)
 process.exit(failed === 0 ? 0 : 1)

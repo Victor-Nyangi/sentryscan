@@ -172,6 +172,7 @@ a firing case and a non-firing case.
 | `cors-wildcard-origin` | medium | CWE-942 |
 | `cookie-missing-httponly` | medium | CWE-1004 |
 | `secret-*` (Stripe, AWS, GitHub, Google, Anthropic, OpenAI, private keys) | critical/high | CWE-798 |
+| `env-file-committed` (a `.env` / `.env.*` file git would commit; templates such as `.env.example` excepted) | low | CWE-538 |
 
 ## Suppressing a finding
 
