@@ -45,6 +45,7 @@ sentryscan [paths...] [options]
   --fail-on <sev>      exit 1 at or above: critical|high|medium|low|none  (default: high)
   --baseline <file>    suppress findings listed in this file
   --write-baseline <f> record current findings as accepted
+  --from-json <file>   re-emit a saved --format json report instead of scanning
   --no-secrets         skip committed-credential scanning
   --no-sql             skip Supabase/Postgres RLS scanning
   --no-ast             skip the AST rule pack
@@ -77,9 +78,9 @@ and moving code does not resurrect them.
 
 ## GitHub Actions
 
-> The workflow files live in `examples/workflows/` rather than
-> `.github/workflows/`. See that directory's README for the one command that
-> puts them in place.
+> `examples/workflows/security.yml` is a template for consuming repositories;
+> copy it into their `.github/workflows/`. This repository runs the Action on
+> itself from its own checkout (`uses: ./`) in the `dogfood` CI job.
 
 ```yaml
 permissions:
@@ -91,10 +92,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: your-org/sentryscan@v1
+      - uses: Victor-Nyangi/sentryscan@<tag-or-commit-sha>
         with:
           fail-on: high
 ```
+
+The Action builds the scanner from its own checkout at the ref you pin; it
+never fetches a `sentryscan` package from npm, and it has no `version` input.
+It scans once, as JSON, then derives the SARIF, the annotations, the job
+summary and the severity gate from that one report (`--from-json`).
 
 This annotates the PR diff inline, writes a job summary table, and uploads
 SARIF to the Security tab. Findings carry stable `partialFingerprints`, so

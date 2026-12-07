@@ -5,19 +5,21 @@ branding:
   icon: 'shield'
   color: 'purple'
 
+# The scanner is built from this Action's own checkout, at the ref the caller
+# pinned in `uses:`. Nothing is resolved from the npm registry: no `sentryscan`
+# package is published there, and fetching one by name would run whatever
+# code happened to be published under it with the job's permissions. That is
+# also why there is no `version` input - the ref in `uses:` is the version.
+
 inputs:
   paths:
-    description: 'Paths to scan, space separated.'
+    description: 'Paths to scan, space separated, relative to the workspace.'
     required: false
     default: '.'
   fail-on:
     description: 'Fail the job at or above this severity: critical, high, medium, low, none.'
     required: false
     default: 'high'
-  version:
-    description: 'Version of sentryscan to run.'
-    required: false
-    default: 'latest'
   upload-sarif:
     description: 'Upload results to GitHub code scanning. Needs the security-events: write permission.'
     required: false
@@ -46,39 +48,59 @@ runs:
       with:
         node-version: '20'
 
+    - name: Build sentryscan from the Action checkout
+      shell: bash
+      run: |
+        set -euo pipefail
+        # dist/ is gitignored, so build it. --include=dev keeps the build
+        # working when the caller sets NODE_ENV=production.
+        cd "$GITHUB_ACTION_PATH"
+        npm ci --include=dev --no-audit --no-fund
+        npm run build
+
     - name: Scan
       id: scan
       shell: bash
+      # Inputs travel as environment variables, never interpolated into the
+      # script, so no input value is ever parsed as shell.
+      env:
+        SENTRYSCAN_PATHS: ${{ inputs.paths }}
+        SENTRYSCAN_SARIF: ${{ inputs.sarif-file }}
+        SENTRYSCAN_ANNOTATE: ${{ inputs.annotate }}
       run: |
-        set -o pipefail
+        set -euo pipefail
+        cli="$GITHUB_ACTION_PATH/dist/cli.js"
+        report="$RUNNER_TEMP/sentryscan-report.json"
 
-        # Always produce the SARIF and the JSON, and never let the scanner's
-        # exit code end the job here: the gate is applied as its own step after
-        # the report has been uploaded, so a failing scan still publishes its
-        # findings.
-        npx --yes sentryscan@${{ inputs.version }} ${{ inputs.paths }} \
-          --format sarif --fail-on none -o "${{ inputs.sarif-file }}"
+        # Split on whitespace into an array; `read` does no glob expansion.
+        read -r -a scan_paths <<< "$SENTRYSCAN_PATHS"
+        if [ "${#scan_paths[@]}" -eq 0 ]; then scan_paths=(.); fi
 
-        npx --yes sentryscan@${{ inputs.version }} ${{ inputs.paths }} \
-          --format json --fail-on none -o sentryscan.json
+        # Scan exactly once. SARIF, annotations, the summary and the gate are
+        # all derived from this one JSON report, and the scanner's exit code
+        # never ends the job here: the gate runs as its own step after the
+        # upload, so a failing scan still publishes its findings.
+        node "$cli" "${scan_paths[@]}" --format json --fail-on none -o "$report"
+        echo "report=$report" >> "$GITHUB_OUTPUT"
 
-        if [ "${{ inputs.annotate }}" = "true" ]; then
-          npx --yes sentryscan@${{ inputs.version }} ${{ inputs.paths }} \
-            --format github --fail-on none || true
+        node "$cli" --from-json "$report" --format sarif --fail-on none -o "$SENTRYSCAN_SARIF"
+
+        if [ "$SENTRYSCAN_ANNOTATE" = "true" ]; then
+          node "$cli" --from-json "$report" --format github --fail-on none
         fi
 
-        node -e '
-          const r = require("./sentryscan.json");
+        SENTRYSCAN_REPORT="$report" node -e '
+          const fs = require("fs");
+          const r = JSON.parse(fs.readFileSync(process.env.SENTRYSCAN_REPORT, "utf8"));
           const n = (s) => r.findings.filter(f => f.severity === s).length;
-          const out = require("fs");
-          out.appendFileSync(process.env.GITHUB_OUTPUT,
+          fs.appendFileSync(process.env.GITHUB_OUTPUT,
             `findings=${r.findings.length}\ncritical=${n("critical")}\nhigh=${n("high")}\n`);
 
-          const rows = r.findings
-            .sort((a,b) => ({critical:4,high:3,medium:2,low:1,info:0})[b.severity]
-                         - ({critical:4,high:3,medium:2,low:1,info:0})[a.severity])
+          const rank = { critical: 4, high: 3, medium: 2, low: 1, info: 0 };
+          const rows = [...r.findings]
+            .sort((a, b) => rank[b.severity] - rank[a.severity])
             .slice(0, 25)
-            .map(f => `| ${f.severity} | ${f.message.replace(/\|/g,"\\|").slice(0,110)} | \`${f.file}:${f.startLine}\` | \`${f.ruleId}\` |`)
+            .map(f => `| ${f.severity} | ${f.message.replace(/\|/g, "\\|").slice(0, 110)} | \`${f.file}:${f.startLine}\` | \`${f.ruleId}\` |`)
             .join("\n");
 
           const summary = r.findings.length === 0
@@ -95,11 +117,15 @@ runs:
                 r.findings.length > 25 ? `\n_…and ${r.findings.length - 25} more. See the Security tab._` : "",
               ].join("\n");
 
-          out.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + "\n");
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + "\n");
         '
 
     - name: Upload SARIF
-      if: ${{ inputs.upload-sarif == 'true' && always() }}
+      if: ${{ inputs.upload-sarif == 'true' && always() && steps.scan.outputs.report != '' }}
+      # TODO(pin): replace the tag with the full commit SHA of the v3 release
+      # (keep `# v3.x.y` as a trailing comment). It was left as a tag because
+      # this change was made without network access to look the SHA up, and a
+      # guessed SHA would break every run.
       uses: github/codeql-action/upload-sarif@v3
       with:
         sarif_file: ${{ inputs.sarif-file }}
@@ -107,6 +133,9 @@ runs:
 
     - name: Apply severity gate
       shell: bash
+      env:
+        SENTRYSCAN_FAIL_ON: ${{ inputs.fail-on }}
+        SENTRYSCAN_REPORT: ${{ steps.scan.outputs.report }}
       run: |
-        npx --yes sentryscan@${{ inputs.version }} ${{ inputs.paths }} \
-          --format pretty --fail-on "${{ inputs.fail-on }}"
+        node "$GITHUB_ACTION_PATH/dist/cli.js" --from-json "$SENTRYSCAN_REPORT" \
+          --format pretty --fail-on "$SENTRYSCAN_FAIL_ON"
