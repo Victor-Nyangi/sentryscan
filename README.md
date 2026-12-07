@@ -224,6 +224,13 @@ be flagged from the file that created it.
 the JSON or SARIF report, because those get uploaded. The report says what was
 found and where, not what the value was.
 
+**Git-ignored files are not scanned.** When a scan root is inside a git work
+tree, the secret and SQL engines read only the files `git ls-files --cached
+--others --exclude-standard` lists: tracked files, plus untracked files that
+are not ignored. A local `.env.local` is therefore never reported as
+"committed". Outside a work tree (an unpacked tarball) every file is walked.
+The AST engine already honours `.gitignore` through ast-grep.
+
 **The RLS checks only run on actual Supabase projects.** "Table created
 without RLS" is a vulnerability because Supabase publishes every `public` table
 over PostgREST to browsers holding the anon key. A self-hosted Postgres behind

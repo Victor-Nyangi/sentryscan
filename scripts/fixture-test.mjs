@@ -371,5 +371,40 @@ check('--format github honours --output', () => {
   rmSync(tmp, { recursive: true, force: true })
 })
 
+check('git-ignored files are not reported as committed', () => {
+  // A git-ignored .env.local was reported as a key "committed to the
+  // repository". Inside a work tree, only tracked and untracked-but-not-
+  // ignored files are scanned; outside one (a tarball) the walk still runs.
+  // Built here rather than committed, so no .env file lands in this repo.
+  const tmp = mkdtempSync(join(tmpdir(), 'sentryscan-git-'))
+  execFileSync('git', ['init', '-q'], { cwd: tmp })
+  mkdirSync(join(tmp, 'src'), { recursive: true })
+  mkdirSync(join(tmp, 'generated'), { recursive: true })
+  writeFileSync(join(tmp, '.gitignore'), '.env.local\ngenerated/\n')
+  const key = 'AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE\n'
+  writeFileSync(join(tmp, '.env.local'), key)
+  // Untracked but not ignored: it would be committed by `git add .`.
+  writeFileSync(join(tmp, 'config.env'), key)
+  const astHit = 'export const k = process.env.NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY\n'
+  writeFileSync(join(tmp, 'src/real.ts'), astHit)
+  writeFileSync(join(tmp, 'generated/client.ts'), astHit)
+
+  const rel = (f) => f.replace(tmp + '/', '')
+  const r = JSON.parse(run([tmp, '--format', 'json', '--fail-on', 'none']).out)
+  const hits = r.findings.map((f) => `${f.ruleId}:${rel(f.file)}`)
+  assert.ok(!hits.some((h) => h.endsWith(':.env.local')), `reported an ignored file: ${hits.join(', ')}`)
+  assert.ok(hits.includes('secret-aws-access-key:config.env'), 'missed a key in an untracked, unignored file')
+  // ast-grep already honours .gitignore; the two engines must agree.
+  assert.ok(hits.includes('supabase-service-role-public-env:src/real.ts'), 'missed the AST finding in src/')
+  assert.ok(!hits.some((h) => h.includes('generated/')), 'AST engine scanned an ignored directory')
+
+  // Not a repository any more: fall back to the filesystem walk.
+  rmSync(join(tmp, '.git'), { recursive: true, force: true })
+  const plain = JSON.parse(run([tmp, '--format', 'json', '--fail-on', 'none']).out)
+  assert.ok(plain.findings.some((f) => f.ruleId === 'secret-aws-access-key' && rel(f.file) === '.env.local'),
+    'outside a git work tree every file must still be scanned')
+  rmSync(tmp, { recursive: true, force: true })
+})
+
 console.log(failed === 0 ? '\nall checks passed' : `\n${failed} check(s) failed`)
 process.exit(failed === 0 ? 0 : 1)
