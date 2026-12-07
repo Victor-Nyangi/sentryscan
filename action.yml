@@ -122,11 +122,7 @@ runs:
 
     - name: Upload SARIF
       if: ${{ inputs.upload-sarif == 'true' && always() && steps.scan.outputs.report != '' }}
-      # TODO(pin): replace the tag with the full commit SHA of the v3 release
-      # (keep `# v3.x.y` as a trailing comment). It was left as a tag because
-      # this change was made without network access to look the SHA up, and a
-      # guessed SHA would break every run.
-      uses: github/codeql-action/upload-sarif@v3
+      uses: github/codeql-action/upload-sarif@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3.39.5
       with:
         sarif_file: ${{ inputs.sarif-file }}
         category: sentryscan
