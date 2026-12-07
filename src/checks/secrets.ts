@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import type { Finding } from '../types.js'
 import { fingerprint } from '../fingerprint.js'
 
@@ -83,6 +84,18 @@ function jwtRole(token: string): string | undefined {
   return undefined
 }
 
+/**
+ * Fingerprint input for a secret: its column plus a hash of the value.
+ *
+ * The column alone let a baselined key hide a different, new key written at
+ * the same column of the same file. The value goes in only as a hash; the raw
+ * credential never reaches a report or a baseline.
+ */
+function secretIdentity(label: string, column: number, value: string): string {
+  const digest = createHash('sha256').update(value).digest('hex').slice(0, 16)
+  return `${label}:${column}:${digest}`
+}
+
 const JWT_RE = /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g
 
 export function scanSecrets(files: string[]): Finding[] {
@@ -118,7 +131,7 @@ export function scanSecrets(files: string[]): Finding[] {
             securitySeverity: p.score,
             confidence: 'high',
             engine: 'secret',
-            fingerprint: fingerprint(p.id, file, `${p.label}:${m.index}`),
+            fingerprint: fingerprint(p.id, file, secretIdentity(p.label, m.index, m[0])),
           })
         }
       }
@@ -146,7 +159,8 @@ export function scanSecrets(files: string[]): Finding[] {
           securitySeverity: 10.0,
           confidence: 'high',
           engine: 'secret',
-          fingerprint: fingerprint('supabase-service-role-key-committed', file, String(j.index)),
+          fingerprint: fingerprint('supabase-service-role-key-committed', file,
+            secretIdentity('supabase-service-role', j.index, j[0])),
         })
       }
     })

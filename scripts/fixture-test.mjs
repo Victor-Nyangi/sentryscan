@@ -417,5 +417,25 @@ check('git-ignored files are not reported as committed', () => {
   rmSync(tmp, { recursive: true, force: true })
 })
 
+check('a baselined secret does not hide a different key at the same column', () => {
+  // Secret fingerprints used only the column, so replacing a baselined key
+  // with a new one on the same line kept the old fingerprint.
+  // Both values are AWS's own documentation example keys.
+  const tmp = mkdtempSync(join(tmpdir(), 'sentryscan-fp-'))
+  const file = join(tmp, 'config.ts')
+  const baseline = join(tmp, 'baseline.json')
+  writeFileSync(file, 'export const key = "AKIAIOSFODNN7EXAMPLE"\n')
+  run([tmp, '--fail-on', 'none', '--write-baseline', baseline])
+  assert.equal(run([tmp, '--baseline', baseline, '--fail-on', 'critical']).code, 0,
+    'the baselined key itself must stay suppressed')
+  writeFileSync(file, 'export const key = "AKIAI44QH8DHBEXAMPLE"\n')
+  const after = JSON.parse(run([tmp, '--baseline', baseline, '--format', 'json', '--fail-on', 'none']).out)
+  assert.ok(after.findings.some((f) => f.ruleId === 'secret-aws-access-key'),
+    'a new key at the same column was hidden by the baseline')
+  const text = readFileSync(baseline, 'utf8')
+  assert.ok(!/AKIA[0-9A-Z]{16}/.test(text), 'the baseline file contains a raw key')
+  rmSync(tmp, { recursive: true, force: true })
+})
+
 console.log(failed === 0 ? '\nall checks passed' : `\n${failed} check(s) failed`)
 process.exit(failed === 0 ? 0 : 1)
