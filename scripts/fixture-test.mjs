@@ -7,8 +7,9 @@
  * The second is the one that decides whether anyone keeps the tool in CI.
  */
 import { execFileSync } from 'node:child_process'
-import { readdirSync, readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
+import { readdirSync, readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 
@@ -216,6 +217,68 @@ check('AST rules skip test and fixture paths, secret scanning does not', () => {
   // --include-tests opts back in.
   const inc = JSON.parse(run([tmp, '--format', 'json', '--fail-on', 'none', '--include-tests']).out)
   assert.ok(inc.findings.length > r.findings.length, '--include-tests did not widen the scan')
+  rmSync(tmp, { recursive: true, force: true })
+})
+
+
+// ---------------------------------------------------------------------------
+// Library, report and Action plumbing.
+
+const lib = await import(pathToFileURL(resolve('dist/index.js')).href)
+
+check('library scan() and the CLI report the same findings', () => {
+  // scan() is the seam other products build on; it used to skip the CLI's
+  // cross-engine deduplication, so the two disagreed.
+  const fromLib = lib.scan({ paths: ['tests/fixtures'], includeTests: true })
+  assert.deepEqual(
+    fromLib.findings.map((f) => f.fingerprint).sort(),
+    vuln.findings.map((f) => f.fingerprint).sort(),
+  )
+  const at = { file: 'a.ts', startLine: 3, startColumn: 5, endLine: 3, endColumn: 9 }
+  const kept = lib.dedupeByLocation([
+    { ...at, ruleId: 'x', severity: 'high', fingerprint: '1', engine: 'ast', message: '' },
+    { ...at, ruleId: 'y', severity: 'critical', fingerprint: '2', engine: 'secret', message: '' },
+  ])
+  assert.equal(kept.length, 1, 'two findings at one location must collapse to one')
+  assert.equal(kept[0].severity, 'critical', 'the higher severity must win')
+})
+
+check('SARIF informationUri points at the real repository', () => {
+  const s = JSON.parse(run(['tests/fixtures', '--format', 'sarif', '--fail-on', 'none', INC]).out)
+  assert.equal(s.runs[0].tool.driver.informationUri, 'https://github.com/Victor-Nyangi/sentryscan')
+})
+
+check('--from-json re-emits one scan as SARIF, annotations and a gate', () => {
+  // The Action scans once and derives everything else from that JSON.
+  const tmp = mkdtempSync(join(tmpdir(), 'sentryscan-report-'))
+  const json = join(tmp, 'r.json')
+  assert.equal(run(['tests/fixtures', '--format', 'json', '--fail-on', 'none', INC, '-o', json]).code, 0)
+  const report = JSON.parse(readFileSync(json, 'utf8'))
+
+  const sarif = JSON.parse(run(['--from-json', json, '--format', 'sarif', '--fail-on', 'none']).out)
+  assert.deepEqual(
+    sarif.runs[0].results.map((r) => r.partialFingerprints.sentryscanFingerprint).sort(),
+    report.findings.map((f) => f.fingerprint).sort(),
+  )
+  const notes = run(['--from-json', json, '--format', 'github', '--fail-on', 'none']).out
+    .split('\n').filter((l) => l.startsWith('::'))
+  assert.equal(notes.length, report.findings.length)
+  assert.equal(run(['--from-json', json, '--fail-on', 'high']).code, 1)
+  assert.equal(run(['--from-json', json, '--fail-on', 'none']).code, 0)
+  // Paths alongside --from-json are a usage error, not a silent rescan.
+  assert.equal(run(['--from-json', json, 'src']).code, 2)
+  assert.equal(run(['--from-json', join(tmp, 'missing.json')]).code, 2)
+  rmSync(tmp, { recursive: true, force: true })
+})
+
+check('--format github honours --output', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'sentryscan-gh-'))
+  const file = join(tmp, 'annotations.txt')
+  const r = run(['tests/fixtures', '--format', 'github', '--fail-on', 'none', INC, '-o', file])
+  assert.equal(r.out.trim(), '', 'annotations went to stdout as well as the file')
+  assert.ok(existsSync(file), 'no annotations file written')
+  assert.ok(readFileSync(file, 'utf8').split('\n').some((l) => l.startsWith('::error ')),
+    'annotations file has no error annotations')
   rmSync(tmp, { recursive: true, force: true })
 })
 
