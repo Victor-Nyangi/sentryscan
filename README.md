@@ -130,7 +130,7 @@ a firing case and a non-firing case.
 |---|---|---|
 | `next-public-secret-env` | high | CWE-200 |
 | `next-secret-in-client-component` | high | CWE-200 |
-| `next-route-handler-missing-auth` | high | CWE-862 |
+| `next-route-handler-missing-auth` | medium | CWE-862 |
 | `next-server-action-missing-auth` | high | CWE-862 |
 | `next-ssrf-user-controlled-fetch` | high | CWE-918 |
 | `next-dangerous-inner-html` | medium | CWE-79 |

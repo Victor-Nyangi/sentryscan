@@ -32,7 +32,7 @@ ignores:
 metadata:
   cwe: "CWE-862"
   owasp: "A01:2021"
-  security_severity: 7.0
+  security_severity: 6.5
   confidence: medium
 rule:
   all:

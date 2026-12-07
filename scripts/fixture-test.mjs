@@ -176,6 +176,17 @@ check('using (true) scoped only to service_role is not critical', () => {
   }
 })
 
+check('route handlers without auth warn at medium, below the default gate', () => {
+  // A deliberately low-precision rule. At 7.0 it mapped to high and failed
+  // builds under the default --fail-on high.
+  const hits = vuln.findings.filter((f) => f.ruleId === 'next-route-handler-missing-auth')
+  assert.ok(hits.length > 0, 'rule did not fire')
+  for (const f of hits) {
+    assert.equal(f.severity, 'medium')
+    assert.ok(f.securitySeverity < 7.0, `security_severity ${f.securitySeverity} maps to high`)
+  }
+})
+
 check('clean fixtures produce zero findings', () => {
   const clean = JSON.parse(run(['tests/fixtures-clean', '--format', 'json', '--fail-on', 'none', INC]).out)
   assert.equal(clean.findings.length, 0,
