@@ -28,6 +28,27 @@ rule:
     - pattern: $O.execute($$$A)
     # Prisma's generic verbs, disambiguated by their argument shape so that
     # `cookieStore.delete(name)` is not mistaken for a row deletion.
+    # The object patterns below only match a single-key object, so the most
+    # common shapes - `update({ where, data })`, `create({ data, select })` -
+    # were missed. This branch matches a `where`/`data`/`select`/`include`
+    # pair anywhere among the object's keys, in any order.
+    - all:
+        - kind: call_expression
+        - has:
+            field: function
+            kind: member_expression
+            has:
+              field: property
+              regex: "^(delete|update|create|upsert|count|findMany|findFirst|findUnique)$"
+        - has:
+            field: arguments
+            has:
+              kind: object
+              has:
+                kind: pair
+                has:
+                  field: key
+                  regex: "^(where|data|select|include)$"
     - pattern: "$O.delete({ where: $$$W })"
     - pattern: "$O.update({ where: $$$W })"
     - pattern: "$O.updateMany({ where: $$$W })"

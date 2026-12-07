@@ -14,7 +14,27 @@ metadata:
   confidence: medium
 rule:
   all:
-    - pattern: export async function $NAME($$$P) { $$$BODY }
+    - any:
+        - pattern: export async function $NAME($$$P) { $$$BODY }
+        # `export const name = async (...) => ...` and
+        # `export const name = async function (...) {...}` are server actions
+        # too, and the arrow form is the more common one in practice.
+        - kind: export_statement
+          has:
+            kind: lexical_declaration
+            has:
+              kind: variable_declarator
+              all:
+                - has:
+                    field: name
+                    kind: identifier
+                    pattern: $NAME
+                - has:
+                    field: value
+                    any:
+                      - kind: arrow_function
+                      - kind: function_expression
+                    regex: "^async\\b"
     - inside:
         stopBy: end
         matches: is-server-action-module
@@ -32,5 +52,11 @@ constraints:
     # Authentication entry points are public by definition: sign-in, sign-up,
     # OAuth start, password reset and email confirmation all run for callers
     # who have no session yet. Flagging them is always wrong.
+    #
+    # Matched as WHOLE names (an optional handle/submit prefix and an optional
+    # Action/Handler suffix aside), never as bare prefixes: a prefix list also
+    # excused `confirmOrder`, `authorizeRefund`, `registerPayment`,
+    # `signContract` and `logActivity`, which are ordinary data writes.
+    # Only oauth*/sso* stay prefix-matched; nothing else starts that way.
     not:
-      regex: "(?i)^(sign|log|register|auth|oauth|sso|reset|forgot|resend|confirm|verifyEmail|magic|callback|subscribe|unsubscribe|contact|waitlist)"
+      regex: "(?i)^(handle|submit)?(((sign(in|up|out)|log(in|out)|register)(user|account)?(with[a-z]+)?)|((reset|forgot|forgotten)password)|(request(password)?reset)|(resend(verification|confirmation|otp)?(email|link|code)?)|(confirm(email|signup|account))|(verify(email|otp))|((send)?magiclink)|((oauth|sso)[a-z0-9]*)|((auth|oauth|sso)?callback)|((un)?subscribe(to)?(newsletter|email|emails)?)|((send|submit)?contact(form|us|message)?)|((join)?waitlist))(action|handler)?$"

@@ -7,8 +7,9 @@
  * The second is the one that decides whether anyone keeps the tool in CI.
  */
 import { execFileSync } from 'node:child_process'
-import { readdirSync, readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
+import { readdirSync, readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 
@@ -84,6 +85,117 @@ check('an action that touches no data is not flagged for missing auth', () => {
     .filter((x) => x.ruleId === 'next-server-action-missing-auth')
     .map((x) => x.message)
   assert.ok(!names.some((m) => m.includes('setTheme')), 'flagged a cookie-only action')
+})
+
+check('actions that only start with an auth word are still reported', () => {
+  // The entry-point exclusion used to be a bare prefix list, so ordinary
+  // writes such as confirmOrder or logActivity were never reported.
+  const names = vuln.findings
+    .filter((x) => x.ruleId === 'next-server-action-missing-auth')
+    .map((x) => x.message)
+  for (const n of ['confirmOrder', 'authorizeRefund', 'registerPayment', 'signContract', 'logActivity']) {
+    assert.ok(names.some((m) => m.includes(`\`${n}\``)), `missed the server action ${n}`)
+  }
+})
+
+check('data fetchers named like user lookups are not auth gates', () => {
+  // has-auth-check counted any get*/load*/check* + User/Account identifier as
+  // a gate, so a data fetch hid a missing check. requireConfigured (an env
+  // check) must stay excluded too.
+  const names = vuln.findings
+    .filter((x) => x.ruleId === 'next-server-action-missing-auth')
+    .map((x) => x.message)
+  for (const n of ['updateBio', 'closeAccount', 'exportAll']) {
+    assert.ok(names.some((m) => m.includes(`\`${n}\``)), `missed the server action ${n}`)
+  }
+})
+
+check('supabase.auth.getSession() is not treated as an auth gate', () => {
+  // Supabase: never trust getSession() on the server; use getUser()/getClaims().
+  const action = vuln.findings.some((f) =>
+    f.ruleId === 'next-server-action-missing-auth' && f.message.includes('`deleteDraft`'))
+  assert.ok(action, 'missed a server action gated only by auth.getSession()')
+  const route = vuln.findings.some((f) =>
+    f.ruleId === 'next-route-handler-missing-auth' && f.file.endsWith('api/drafts/route.ts'))
+  assert.ok(route, 'missed a route handler gated only by auth.getSession()')
+})
+
+check('Prisma writes with several keys count as data access', () => {
+  // touches-data matched only single-key objects, so update({ where, data })
+  // and create({ data, select }) made an action look like it touched nothing.
+  const names = vuln.findings
+    .filter((x) => x.ruleId === 'next-server-action-missing-auth')
+    .map((x) => x.message)
+  for (const n of ['markInvoicePaid', 'addNote']) {
+    assert.ok(names.some((m) => m.includes(`\`${n}\``)), `missed the server action ${n}`)
+  }
+})
+
+check('arrow-function server actions are reported', () => {
+  // `export const x = async () => {}` is as much a public endpoint as
+  // `export async function x() {}`, and the more common form in practice.
+  const names = vuln.findings
+    .filter((x) => x.ruleId === 'next-server-action-missing-auth')
+    .map((x) => x.message)
+  for (const n of ['deletePost', 'purgePosts']) {
+    assert.ok(names.some((m) => m.includes(`\`${n}\``)), `missed the server action ${n}`)
+  }
+})
+
+check('arrow-function route handlers are reported', () => {
+  const hits = vuln.findings.filter((x) => x.ruleId === 'next-route-handler-missing-auth')
+  assert.ok(hits.some((f) => f.file.endsWith('api/items/route.ts') && f.message.includes('`DELETE`')),
+    'missed `export const DELETE = async (req) => ...`')
+})
+
+check('a string-literal fallback does not hide dangerouslySetInnerHTML', () => {
+  // Any string literal inside the attribute used to suppress the rule, so
+  // `__html: post.body || ''` was missed because of the '' fallback.
+  const hit = vuln.findings.find((f) =>
+    f.ruleId === 'next-dangerous-inner-html' && f.file.endsWith('posts/page.tsx'))
+  assert.ok(hit, 'missed `__html: post.body || \'\'`')
+  assert.equal(hit.severity, 'medium')
+})
+
+const cleanScan = JSON.parse(run(['tests/fixtures-clean', '--format', 'json', '--fail-on', 'none', INC]).out)
+
+check('alter table IF EXISTS / ONLY are read as the named table', () => {
+  // The regex used to read `if` (or `only`) as the table name, so a table
+  // whose RLS was enabled that way was reported critical.
+  const missing = cleanScan.findings.filter((f) => f.ruleId === 'supabase-table-without-rls')
+  assert.deepEqual(missing.map((f) => f.message), [], 'RLS enabled with IF EXISTS / ONLY not recognised')
+  const disabled = vuln.findings
+    .filter((f) => f.ruleId === 'supabase-rls-disabled')
+    .map((f) => f.message)
+  for (const t of ['invoices', 'receipts']) {
+    assert.ok(disabled.some((m) => m.includes(`\`${t}\``)), `missed RLS disabled on ${t}`)
+  }
+  assert.ok(!vuln.findings.some((f) => f.ruleId === 'supabase-table-without-rls' && f.message.includes('`ledger`')),
+    'ledger has RLS enabled via ALTER TABLE ONLY')
+})
+
+check('using (true) scoped only to service_role is not critical', () => {
+  // service_role, postgres and supabase_admin bypass RLS, so such a policy
+  // grants nothing. Client roles with using (true) stay critical.
+  const policies = cleanScan.findings.filter((f) => f.ruleId.startsWith('supabase-policy-'))
+  assert.deepEqual(policies.map((f) => f.message), [], 'flagged a policy for RLS-bypassing roles')
+  const crit = vuln.findings
+    .filter((f) => f.ruleId === 'supabase-policy-always-true' && f.severity === 'critical')
+    .map((f) => f.message)
+  for (const n of ['anon ledger', 'mixed ledger']) {
+    assert.ok(crit.some((m) => m.includes(`"${n}"`)), `policy "${n}" must stay critical`)
+  }
+})
+
+check('route handlers without auth warn at medium, below the default gate', () => {
+  // A deliberately low-precision rule. At 7.0 it mapped to high and failed
+  // builds under the default --fail-on high.
+  const hits = vuln.findings.filter((f) => f.ruleId === 'next-route-handler-missing-auth')
+  assert.ok(hits.length > 0, 'rule did not fire')
+  for (const f of hits) {
+    assert.equal(f.severity, 'medium')
+    assert.ok(f.securitySeverity < 7.0, `security_severity ${f.securitySeverity} maps to high`)
+  }
 })
 
 check('clean fixtures produce zero findings', () => {
@@ -199,7 +311,7 @@ check('AST rules skip test and fixture paths, secret scanning does not', () => {
     'export const t = process.env.NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY\n')
   // A real credential in a test file: still a finding.
   writeFileSync(join(tmp, 'tests/leak.test.ts'),
-    'const k = "sk_live_abcdefghij1234567890"\n')
+    'const k = "sk_live_abcdefghij1234567890"\n') // sentryscan-ignore: synthetic test key
 
   const r = JSON.parse(run([tmp, '--format', 'json', '--fail-on', 'none']).out)
   const ids = r.findings.map((f) => `${f.ruleId}:${f.file.replace(tmp + '/', '')}`)
@@ -216,6 +328,123 @@ check('AST rules skip test and fixture paths, secret scanning does not', () => {
   // --include-tests opts back in.
   const inc = JSON.parse(run([tmp, '--format', 'json', '--fail-on', 'none', '--include-tests']).out)
   assert.ok(inc.findings.length > r.findings.length, '--include-tests did not widen the scan')
+  rmSync(tmp, { recursive: true, force: true })
+})
+
+
+// ---------------------------------------------------------------------------
+// Library, report and Action plumbing.
+
+const lib = await import(pathToFileURL(resolve('dist/index.js')).href)
+
+check('library scan() and the CLI report the same findings', () => {
+  // scan() is the seam other products build on; it used to skip the CLI's
+  // cross-engine deduplication, so the two disagreed.
+  const fromLib = lib.scan({ paths: ['tests/fixtures'], includeTests: true })
+  assert.deepEqual(
+    fromLib.findings.map((f) => f.fingerprint).sort(),
+    vuln.findings.map((f) => f.fingerprint).sort(),
+  )
+  const at = { file: 'a.ts', startLine: 3, startColumn: 5, endLine: 3, endColumn: 9 }
+  const kept = lib.dedupeByLocation([
+    { ...at, ruleId: 'x', severity: 'high', fingerprint: '1', engine: 'ast', message: '' },
+    { ...at, ruleId: 'y', severity: 'critical', fingerprint: '2', engine: 'secret', message: '' },
+  ])
+  assert.equal(kept.length, 1, 'two findings at one location must collapse to one')
+  assert.equal(kept[0].severity, 'critical', 'the higher severity must win')
+})
+
+check('SARIF informationUri points at the real repository', () => {
+  const s = JSON.parse(run(['tests/fixtures', '--format', 'sarif', '--fail-on', 'none', INC]).out)
+  assert.equal(s.runs[0].tool.driver.informationUri, 'https://github.com/Victor-Nyangi/sentryscan')
+})
+
+check('--from-json re-emits one scan as SARIF, annotations and a gate', () => {
+  // The Action scans once and derives everything else from that JSON.
+  const tmp = mkdtempSync(join(tmpdir(), 'sentryscan-report-'))
+  const json = join(tmp, 'r.json')
+  assert.equal(run(['tests/fixtures', '--format', 'json', '--fail-on', 'none', INC, '-o', json]).code, 0)
+  const report = JSON.parse(readFileSync(json, 'utf8'))
+
+  const sarif = JSON.parse(run(['--from-json', json, '--format', 'sarif', '--fail-on', 'none']).out)
+  assert.deepEqual(
+    sarif.runs[0].results.map((r) => r.partialFingerprints.sentryscanFingerprint).sort(),
+    report.findings.map((f) => f.fingerprint).sort(),
+  )
+  const notes = run(['--from-json', json, '--format', 'github', '--fail-on', 'none']).out
+    .split('\n').filter((l) => l.startsWith('::'))
+  assert.equal(notes.length, report.findings.length)
+  assert.equal(run(['--from-json', json, '--fail-on', 'high']).code, 1)
+  assert.equal(run(['--from-json', json, '--fail-on', 'none']).code, 0)
+  // Paths alongside --from-json are a usage error, not a silent rescan.
+  assert.equal(run(['--from-json', json, 'src']).code, 2)
+  assert.equal(run(['--from-json', join(tmp, 'missing.json')]).code, 2)
+  rmSync(tmp, { recursive: true, force: true })
+})
+
+check('--format github honours --output', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'sentryscan-gh-'))
+  const file = join(tmp, 'annotations.txt')
+  const r = run(['tests/fixtures', '--format', 'github', '--fail-on', 'none', INC, '-o', file])
+  assert.equal(r.out.trim(), '', 'annotations went to stdout as well as the file')
+  assert.ok(existsSync(file), 'no annotations file written')
+  assert.ok(readFileSync(file, 'utf8').split('\n').some((l) => l.startsWith('::error ')),
+    'annotations file has no error annotations')
+  rmSync(tmp, { recursive: true, force: true })
+})
+
+check('git-ignored files are not reported as committed', () => {
+  // A git-ignored .env.local was reported as a key "committed to the
+  // repository". Inside a work tree, only tracked and untracked-but-not-
+  // ignored files are scanned; outside one (a tarball) the walk still runs.
+  // Built here rather than committed, so no .env file lands in this repo.
+  const tmp = mkdtempSync(join(tmpdir(), 'sentryscan-git-'))
+  execFileSync('git', ['init', '-q'], { cwd: tmp })
+  mkdirSync(join(tmp, 'src'), { recursive: true })
+  mkdirSync(join(tmp, 'generated'), { recursive: true })
+  writeFileSync(join(tmp, '.gitignore'), '.env.local\ngenerated/\n')
+  const key = 'AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE\n' // sentryscan-ignore: AWS docs example key
+  writeFileSync(join(tmp, '.env.local'), key)
+  // Untracked but not ignored: it would be committed by `git add .`.
+  writeFileSync(join(tmp, 'config.env'), key)
+  const astHit = 'export const k = process.env.NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY\n'
+  writeFileSync(join(tmp, 'src/real.ts'), astHit)
+  writeFileSync(join(tmp, 'generated/client.ts'), astHit)
+
+  const rel = (f) => f.replace(tmp + '/', '')
+  const r = JSON.parse(run([tmp, '--format', 'json', '--fail-on', 'none']).out)
+  const hits = r.findings.map((f) => `${f.ruleId}:${rel(f.file)}`)
+  assert.ok(!hits.some((h) => h.endsWith(':.env.local')), `reported an ignored file: ${hits.join(', ')}`)
+  assert.ok(hits.includes('secret-aws-access-key:config.env'), 'missed a key in an untracked, unignored file')
+  // ast-grep already honours .gitignore; the two engines must agree.
+  assert.ok(hits.includes('supabase-service-role-public-env:src/real.ts'), 'missed the AST finding in src/')
+  assert.ok(!hits.some((h) => h.includes('generated/')), 'AST engine scanned an ignored directory')
+
+  // Not a repository any more: fall back to the filesystem walk.
+  rmSync(join(tmp, '.git'), { recursive: true, force: true })
+  const plain = JSON.parse(run([tmp, '--format', 'json', '--fail-on', 'none']).out)
+  assert.ok(plain.findings.some((f) => f.ruleId === 'secret-aws-access-key' && rel(f.file) === '.env.local'),
+    'outside a git work tree every file must still be scanned')
+  rmSync(tmp, { recursive: true, force: true })
+})
+
+check('a baselined secret does not hide a different key at the same column', () => {
+  // Secret fingerprints used only the column, so replacing a baselined key
+  // with a new one on the same line kept the old fingerprint.
+  // Both values are AWS's own documentation example keys.
+  const tmp = mkdtempSync(join(tmpdir(), 'sentryscan-fp-'))
+  const file = join(tmp, 'config.ts')
+  const baseline = join(tmp, 'baseline.json')
+  writeFileSync(file, 'export const key = "AKIAIOSFODNN7EXAMPLE"\n') // sentryscan-ignore: AWS docs example key
+  run([tmp, '--fail-on', 'none', '--write-baseline', baseline])
+  assert.equal(run([tmp, '--baseline', baseline, '--fail-on', 'critical']).code, 0,
+    'the baselined key itself must stay suppressed')
+  writeFileSync(file, 'export const key = "AKIAI44QH8DHBEXAMPLE"\n') // sentryscan-ignore: AWS docs example key
+  const after = JSON.parse(run([tmp, '--baseline', baseline, '--format', 'json', '--fail-on', 'none']).out)
+  assert.ok(after.findings.some((f) => f.ruleId === 'secret-aws-access-key'),
+    'a new key at the same column was hidden by the baseline')
+  const text = readFileSync(baseline, 'utf8')
+  assert.ok(!/AKIA[0-9A-Z]{16}/.test(text), 'the baseline file contains a raw key')
   rmSync(tmp, { recursive: true, force: true })
 })
 

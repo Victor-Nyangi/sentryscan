@@ -32,13 +32,31 @@ ignores:
 metadata:
   cwe: "CWE-862"
   owasp: "A01:2021"
-  security_severity: 7.0
+  security_severity: 6.5
   confidence: medium
 rule:
   all:
     - any:
         - pattern: export async function $METHOD($$$P) { $$$BODY }
         - pattern: export function $METHOD($$$P) { $$$BODY }
+        # `export const DELETE = async (req) => {...}` and the function
+        # expression form. Only function values: `export const GET = withAuth(...)`
+        # is a wrapped handler and is left alone.
+        - kind: export_statement
+          has:
+            kind: lexical_declaration
+            has:
+              kind: variable_declarator
+              all:
+                - has:
+                    field: name
+                    kind: identifier
+                    pattern: $METHOD
+                - has:
+                    field: value
+                    any:
+                      - kind: arrow_function
+                      - kind: function_expression
     - has:
         stopBy: end
         matches: touches-data

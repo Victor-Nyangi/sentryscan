@@ -1,5 +1,21 @@
 id: next-route-handler-missing-auth
 snapshots:
+  "export async function GET(req) {\n  const supabase = await createClient()\n  const { data: { session } } = await supabase.auth.getSession()\n  if (!session) return new Response('no', { status: 401 })\n  return Response.json(await supabase.from('drafts').select('*'))\n}\n":
+    labels:
+    - source: |-
+        export async function GET(req) {
+          const supabase = await createClient()
+          const { data: { session } } = await supabase.auth.getSession()
+          if (!session) return new Response('no', { status: 401 })
+          return Response.json(await supabase.from('drafts').select('*'))
+        }
+      style: primary
+      start: 0
+      end: 264
+    - source: supabase.from('drafts')
+      style: secondary
+      start: 226
+      end: 249
   "export async function GET(req) {\n  return Response.json(await prisma.user.findMany())\n}\n":
     labels:
     - source: |-
@@ -13,3 +29,45 @@ snapshots:
       style: secondary
       start: 62
       end: 84
+  "export const DELETE = async (req) => {\n  await prisma.item.deleteMany({})\n  return new Response(null, { status: 204 })\n}\n":
+    labels:
+    - source: |-
+        export const DELETE = async (req) => {
+          await prisma.item.deleteMany({})
+          return new Response(null, { status: 204 })
+        }
+      style: primary
+      start: 0
+      end: 120
+    - source: DELETE
+      style: secondary
+      start: 13
+      end: 19
+    - source: |-
+        async (req) => {
+          await prisma.item.deleteMany({})
+          return new Response(null, { status: 204 })
+        }
+      style: secondary
+      start: 22
+      end: 120
+    - source: |-
+        DELETE = async (req) => {
+          await prisma.item.deleteMany({})
+          return new Response(null, { status: 204 })
+        }
+      style: secondary
+      start: 13
+      end: 120
+    - source: |-
+        const DELETE = async (req) => {
+          await prisma.item.deleteMany({})
+          return new Response(null, { status: 204 })
+        }
+      style: secondary
+      start: 7
+      end: 120
+    - source: prisma.item.deleteMany({})
+      style: secondary
+      start: 47
+      end: 73

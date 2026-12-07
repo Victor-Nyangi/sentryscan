@@ -1,4 +1,5 @@
-# Example workflow for a project consuming sentryscan.
+# Template workflow for a project consuming sentryscan. Copy it into the
+# consuming repository's .github/workflows/ - it is not run in this repo.
 name: Security
 
 on:
@@ -23,7 +24,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: your-org/sentryscan@v1
+      # Pin to a release tag or, better, a full commit SHA of
+      # Victor-Nyangi/sentryscan. The Action builds the scanner from that ref;
+      # it never downloads anything named `sentryscan` from npm.
+      - uses: Victor-Nyangi/sentryscan@main
         with:
           paths: '.'
           fail-on: high

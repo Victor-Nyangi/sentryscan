@@ -30,6 +30,52 @@ valid:
     export async function del(id) {
       return prisma.user.delete({ where: { id } })
     }
+  - |
+    'use server'
+    export const del = async (id) => {
+      const session = await auth()
+      if (!session) throw new Error('no')
+      return prisma.user.delete({ where: { id } })
+    }
+  - |
+    export const del = async (id) => prisma.user.delete({ where: { id } })
+  - |
+    'use server'
+    export async function signInWithGoogleAction() {
+      const supabase = await createClient()
+      return supabase.from('audit').insert({ event: 'oauth' })
+    }
+  - |
+    'use server'
+    export const resetPasswordAction = async (formData) => {
+      const supabase = await createClient()
+      return supabase.from('audit').insert({ event: 'reset' })
+    }
+  - |
+    'use server'
+    export async function del(id) {
+      const supabase = await createClient()
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) throw new Error('no')
+      return supabase.from('posts').delete().eq('id', id)
+    }
+  - |
+    'use server'
+    export async function del(id) {
+      const user = await getCurrentUser()
+      return prisma.post.deleteMany({ where: { id, ownerId: user.id } })
+    }
+  - |
+    'use server'
+    export async function markPaid(id) {
+      const user = await requireUser()
+      return prisma.invoice.update({ where: { id, ownerId: user.id }, data: { paid: true } })
+    }
+  - |
+    'use server'
+    export async function clearTheme() {
+      cookies().delete('theme')
+    }
 invalid:
   - |
     'use server'
@@ -41,4 +87,57 @@ invalid:
     export async function readAll() {
       const supabase = await createClient()
       return supabase.from('profiles').select('*')
+    }
+  - |
+    'use server'
+    export const deletePost = async (id) => {
+      await supabase.from('posts').delete().eq('id', id)
+    }
+  - |
+    'use server'
+    export const purge = async function () {
+      return prisma.post.deleteMany({})
+    }
+  - |
+    'use server'
+    export async function confirmOrder(id) {
+      const supabase = await createClient()
+      return supabase.from('orders').update({ status: 'confirmed' }).eq('id', id)
+    }
+  - |
+    'use server'
+    export async function logActivity(event) {
+      const supabase = await createClient()
+      return supabase.from('activity').insert({ event })
+    }
+  - |
+    'use server'
+    export async function updateBio(id, bio) {
+      const profile = await getUserProfile(id)
+      const supabase = await createClient()
+      return supabase.from('profiles').update({ bio }).eq('id', profile.id)
+    }
+  - |
+    'use server'
+    export async function exportAll() {
+      requireConfigured()
+      return prisma.profile.findMany()
+    }
+  - |
+    'use server'
+    export async function deleteDraft(id) {
+      const supabase = await createClient()
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session) throw new Error('no')
+      return supabase.from('drafts').delete().eq('id', id)
+    }
+  - |
+    'use server'
+    export async function markPaid(id) {
+      return prisma.invoice.update({ where: { id }, data: { paid: true } })
+    }
+  - |
+    'use server'
+    export async function addNote(text) {
+      return prisma.note.create({ data: { text }, select: { id: true } })
     }

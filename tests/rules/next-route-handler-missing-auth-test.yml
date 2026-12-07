@@ -15,8 +15,30 @@ valid:
     export async function GET() {
       return Response.json({ ok: true, ts: Date.now() })
     }
+  - |
+    export const DELETE = async (req) => {
+      const session = await auth()
+      if (!session) return new Response('no', { status: 401 })
+      await prisma.item.deleteMany({})
+    }
+  - |
+    export const GET = withAuth(async (req) => Response.json(await prisma.item.findMany()))
+  - |
+    export const helper = async () => prisma.item.findMany()
 invalid:
   - |
     export async function GET(req) {
       return Response.json(await prisma.user.findMany())
+    }
+  - |
+    export const DELETE = async (req) => {
+      await prisma.item.deleteMany({})
+      return new Response(null, { status: 204 })
+    }
+  - |
+    export async function GET(req) {
+      const supabase = await createClient()
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session) return new Response('no', { status: 401 })
+      return Response.json(await supabase.from('drafts').select('*'))
     }

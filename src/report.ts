@@ -50,15 +50,15 @@ export function printPretty(findings: Finding[], frameworks: string[], scanned: 
 
 /** GitHub Actions workflow-command output: annotates the PR diff directly,
  *  which is what a developer actually sees without opening the Security tab. */
-export function printGithubAnnotations(findings: Finding[]): void {
+export function formatGithubAnnotations(findings: Finding[]): string {
+  let text = ''
   for (const f of findings) {
     const level = f.severity === 'critical' || f.severity === 'high' ? 'error' : 'warning'
     const msg = `${f.message}${f.note ? ` — ${f.note.split('\n')[0]}` : ''}`
       .replace(/\r?\n/g, ' ')
       .replace(/%/g, '%25')
       .replace(/\n/g, '%0A')
-    process.stdout.write(
-      `::${level} file=${f.file},line=${f.startLine},col=${f.startColumn},title=${f.ruleId}::${msg}\n`,
-    )
+    text += `::${level} file=${f.file},line=${f.startLine},col=${f.startColumn},title=${f.ruleId}::${msg}\n`
   }
+  return text
 }

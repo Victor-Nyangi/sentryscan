@@ -1,5 +1,49 @@
 id: next-server-action-missing-auth
 snapshots:
+  "'use server'\nexport async function addNote(text) {\n  return prisma.note.create({ data: { text }, select: { id: true } })\n}\n":
+    labels:
+    - source: |-
+        export async function addNote(text) {
+          return prisma.note.create({ data: { text }, select: { id: true } })
+        }
+      style: primary
+      start: 13
+      end: 122
+    - source: |
+        'use server'
+        export async function addNote(text) {
+          return prisma.note.create({ data: { text }, select: { id: true } })
+        }
+      style: secondary
+      start: 0
+      end: 123
+    - source: "prisma.note.create({ data: { text }, select: { id: true } })"
+      style: secondary
+      start: 60
+      end: 120
+  "'use server'\nexport async function confirmOrder(id) {\n  const supabase = await createClient()\n  return supabase.from('orders').update({ status: 'confirmed' }).eq('id', id)\n}\n":
+    labels:
+    - source: |-
+        export async function confirmOrder(id) {
+          const supabase = await createClient()
+          return supabase.from('orders').update({ status: 'confirmed' }).eq('id', id)
+        }
+      style: primary
+      start: 13
+      end: 173
+    - source: |
+        'use server'
+        export async function confirmOrder(id) {
+          const supabase = await createClient()
+          return supabase.from('orders').update({ status: 'confirmed' }).eq('id', id)
+        }
+      style: secondary
+      start: 0
+      end: 174
+    - source: supabase.from('orders')
+      style: secondary
+      start: 103
+      end: 126
   "'use server'\nexport async function del(id) {\n  return db.delete(id)\n}\n":
     labels:
     - source: |-
@@ -38,6 +82,100 @@ snapshots:
       style: secondary
       start: 54
       end: 91
+  "'use server'\nexport async function deleteDraft(id) {\n  const supabase = await createClient()\n  const { data: { session } } = await supabase.auth.getSession()\n  if (!session) throw new Error('no')\n  return supabase.from('drafts').delete().eq('id', id)\n}\n":
+    labels:
+    - source: |-
+        export async function deleteDraft(id) {
+          const supabase = await createClient()
+          const { data: { session } } = await supabase.auth.getSession()
+          if (!session) throw new Error('no')
+          return supabase.from('drafts').delete().eq('id', id)
+        }
+      style: primary
+      start: 13
+      end: 252
+    - source: |
+        'use server'
+        export async function deleteDraft(id) {
+          const supabase = await createClient()
+          const { data: { session } } = await supabase.auth.getSession()
+          if (!session) throw new Error('no')
+          return supabase.from('drafts').delete().eq('id', id)
+        }
+      style: secondary
+      start: 0
+      end: 253
+    - source: supabase.from('drafts')
+      style: secondary
+      start: 205
+      end: 228
+  "'use server'\nexport async function exportAll() {\n  requireConfigured()\n  return prisma.profile.findMany()\n}\n":
+    labels:
+    - source: |-
+        export async function exportAll() {
+          requireConfigured()
+          return prisma.profile.findMany()
+        }
+      style: primary
+      start: 13
+      end: 107
+    - source: |
+        'use server'
+        export async function exportAll() {
+          requireConfigured()
+          return prisma.profile.findMany()
+        }
+      style: secondary
+      start: 0
+      end: 108
+    - source: prisma.profile.findMany()
+      style: secondary
+      start: 80
+      end: 105
+  "'use server'\nexport async function logActivity(event) {\n  const supabase = await createClient()\n  return supabase.from('activity').insert({ event })\n}\n":
+    labels:
+    - source: |-
+        export async function logActivity(event) {
+          const supabase = await createClient()
+          return supabase.from('activity').insert({ event })
+        }
+      style: primary
+      start: 13
+      end: 150
+    - source: |
+        'use server'
+        export async function logActivity(event) {
+          const supabase = await createClient()
+          return supabase.from('activity').insert({ event })
+        }
+      style: secondary
+      start: 0
+      end: 151
+    - source: supabase.from('activity')
+      style: secondary
+      start: 105
+      end: 130
+  "'use server'\nexport async function markPaid(id) {\n  return prisma.invoice.update({ where: { id }, data: { paid: true } })\n}\n":
+    labels:
+    - source: |-
+        export async function markPaid(id) {
+          return prisma.invoice.update({ where: { id }, data: { paid: true } })
+        }
+      style: primary
+      start: 13
+      end: 123
+    - source: |
+        'use server'
+        export async function markPaid(id) {
+          return prisma.invoice.update({ where: { id }, data: { paid: true } })
+        }
+      style: secondary
+      start: 0
+      end: 124
+    - source: "prisma.invoice.update({ where: { id }, data: { paid: true } })"
+      style: secondary
+      start: 59
+      end: 121
   "'use server'\nexport async function readAll() {\n  const supabase = await createClient()\n  return supabase.from('profiles').select('*')\n}\n":
     labels:
     - source: |-
@@ -61,3 +199,120 @@ snapshots:
       style: secondary
       start: 96
       end: 121
+  "'use server'\nexport async function updateBio(id, bio) {\n  const profile = await getUserProfile(id)\n  const supabase = await createClient()\n  return supabase.from('profiles').update({ bio }).eq('id', profile.id)\n}\n":
+    labels:
+    - source: |-
+        export async function updateBio(id, bio) {
+          const profile = await getUserProfile(id)
+          const supabase = await createClient()
+          return supabase.from('profiles').update({ bio }).eq('id', profile.id)
+        }
+      style: primary
+      start: 13
+      end: 212
+    - source: |
+        'use server'
+        export async function updateBio(id, bio) {
+          const profile = await getUserProfile(id)
+          const supabase = await createClient()
+          return supabase.from('profiles').update({ bio }).eq('id', profile.id)
+        }
+      style: secondary
+      start: 0
+      end: 213
+    - source: supabase.from('profiles')
+      style: secondary
+      start: 148
+      end: 173
+  "'use server'\nexport const deletePost = async (id) => {\n  await supabase.from('posts').delete().eq('id', id)\n}\n":
+    labels:
+    - source: |-
+        export const deletePost = async (id) => {
+          await supabase.from('posts').delete().eq('id', id)
+        }
+      style: primary
+      start: 13
+      end: 109
+    - source: deletePost
+      style: secondary
+      start: 26
+      end: 36
+    - source: |-
+        async (id) => {
+          await supabase.from('posts').delete().eq('id', id)
+        }
+      style: secondary
+      start: 39
+      end: 109
+    - source: |-
+        deletePost = async (id) => {
+          await supabase.from('posts').delete().eq('id', id)
+        }
+      style: secondary
+      start: 26
+      end: 109
+    - source: |-
+        const deletePost = async (id) => {
+          await supabase.from('posts').delete().eq('id', id)
+        }
+      style: secondary
+      start: 20
+      end: 109
+    - source: |
+        'use server'
+        export const deletePost = async (id) => {
+          await supabase.from('posts').delete().eq('id', id)
+        }
+      style: secondary
+      start: 0
+      end: 110
+    - source: supabase.from('posts')
+      style: secondary
+      start: 63
+      end: 85
+  "'use server'\nexport const purge = async function () {\n  return prisma.post.deleteMany({})\n}\n":
+    labels:
+    - source: |-
+        export const purge = async function () {
+          return prisma.post.deleteMany({})
+        }
+      style: primary
+      start: 13
+      end: 91
+    - source: purge
+      style: secondary
+      start: 26
+      end: 31
+    - source: |-
+        async function () {
+          return prisma.post.deleteMany({})
+        }
+      style: secondary
+      start: 34
+      end: 91
+    - source: |-
+        purge = async function () {
+          return prisma.post.deleteMany({})
+        }
+      style: secondary
+      start: 26
+      end: 91
+    - source: |-
+        const purge = async function () {
+          return prisma.post.deleteMany({})
+        }
+      style: secondary
+      start: 20
+      end: 91
+    - source: |
+        'use server'
+        export const purge = async function () {
+          return prisma.post.deleteMany({})
+        }
+      style: secondary
+      start: 0
+      end: 92
+    - source: prisma.post.deleteMany({})
+      style: secondary
+      start: 63
+      end: 89

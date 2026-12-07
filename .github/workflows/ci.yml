@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node: ['18', '20', '22']
+        node: ['20', '22']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -41,3 +41,24 @@ jobs:
       # The scanner must not flag its own source. Fixtures are excluded
       # because they are deliberately vulnerable.
       - run: node dist/cli.js src scripts --fail-on medium
+
+  # Runs the composite Action from this checkout, the way a consumer would run
+  # it, against the same paths as the self-scan. SARIF upload is off: this job
+  # proves the Action builds, scans once and gates, not the code-scanning API.
+  dogfood:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: sentryscan
+        uses: ./
+        with:
+          paths: 'src scripts'
+          fail-on: medium
+          upload-sarif: 'false'
+      - name: Outputs are set
+        env:
+          FINDINGS: ${{ steps.sentryscan.outputs.findings }}
+          CRITICAL: ${{ steps.sentryscan.outputs.critical }}
+        run: |
+          echo "findings=$FINDINGS critical=$CRITICAL"
+          test -n "$FINDINGS" && test -n "$CRITICAL"

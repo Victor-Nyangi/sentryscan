@@ -13,3 +13,10 @@ export async function POST(req: Request) {
   const { id } = await req.json()
   return Response.json(await prisma.$queryRaw`SELECT * FROM items WHERE id = ${id}`)
 }
+
+export const DELETE = async (req: Request) => {
+  const session = await auth()
+  if (!session) return new Response('Unauthorized', { status: 401 })
+  await prisma.item.deleteMany({ where: { userId: session.user.id } })
+  return new Response(null, { status: 204 })
+}

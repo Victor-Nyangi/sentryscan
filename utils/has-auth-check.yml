@@ -2,6 +2,7 @@ id: has-auth-check
 language: Tsx
 # Matched as a `not` clause, so breadth here costs precision in the right
 # direction: a missed auth idiom is a false positive on a safe function.
+# Too broad costs the other way: anything matched here hides a missing check.
 #
 # The naming-convention branch is what makes this work on real code. Projects
 # wrap their auth gate in a helper (`requireAuthenticatedUser`), and ast-grep
@@ -14,18 +15,33 @@ rule:
     - pattern: $O.auth()
     - pattern: getServerSession($$$A)
     - pattern: getSession($$$A)
-    - pattern: $O.getSession($$$A)
+    # Any `x.getSession()` except Supabase's `x.auth.getSession()`: that one
+    # reads the session from storage (cookies) without revalidating it, and
+    # Supabase says not to trust it for server-side authorization. Use
+    # `auth.getUser()` or `auth.getClaims()`, which are matched below.
+    - all:
+        - pattern: $O.getSession($$$A)
+        - not:
+            pattern: $P.auth.getSession($$$A)
     - pattern: currentUser()
     - pattern: $O.currentUser()
     - pattern: getUser($$$A)
     - pattern: $O.getUser($$$A)
     - pattern: $O.auth.getUser($$$A)
-    - pattern: $O.auth.getSession($$$A)
     - pattern: $O.auth.getClaims($$$A)
     - pattern: getToken($$$A)
     - pattern: $O.protect()
-    # require* / assert* / ensure* / verify* / check* / get* / resolve*
-    # combined with an identity noun. `requireConfigured` deliberately does not
-    # match: an env-presence check is not an authorization gate.
+    # Gate-shaped helper names only:
+    #   require|assert|ensure|verify + identity noun(s), as the whole name or
+    #   with an OrThrow/OrRedirect-style tail (requireUser, requireAuth,
+    #   requireAuthenticatedUser, assertAdmin, ensureSession, verifySession,
+    #   requireOrgMember);
+    #   check + a gate noun, whole name only (checkAuth, checkPermission);
+    #   with + a gate noun, for wrappers (withAuth, withSession);
+    #   get + a qualifier that names the CALLER (getCurrentUser, getAuthUser,
+    #   getSessionUser, getServerAuthSession).
+    # Deliberately NOT matched: data fetchers such as getUserProfile,
+    # loadAccountData or checkUserExists, which used to hide a missing check,
+    # and requireConfigured, an env-presence check that is not a gate.
     - kind: identifier
-      regex: "(?i)^(require|assert|ensure|verify|check|get|resolve|load|with)(Authenticated|Authorized|Authorised|Auth|User|Session|Admin|Role|Member|Owner|Permission|Access|Actor|Principal|Viewer|Account|Tenant|Org)"
+      regex: "(?i)^((require|assert|ensure|verify)(authenticated|authorized|authorised|auth|authentication|authorization|user|session|admin|role|roles|member|membership|owner|ownership|permission|permissions|access|actor|principal|viewer|account|tenant|org|organization|organisation|team|staff|superuser|signedin|loggedin|login){1,2}(or(throw|redirect|fail|deny|401|403|404))?|check(auth|authentication|authorization|session|permission|permissions|access|admin|role|roles)|with(auth|authentication|authorization|session|user|admin|role|roles|permission|permissions)|get(server)?(current|auth|authenticated|session|signedin|loggedin|verified)(user|session|actor|principal|viewer|member|account)(or(throw|redirect|fail|deny|401|403|404))?)$"

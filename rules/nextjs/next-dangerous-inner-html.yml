@@ -17,11 +17,27 @@ rule:
       has:
         kind: property_identifier
         regex: "^dangerouslySetInnerHTML$"
+    # Suppressed only when the `__html` value itself is known-safe: a string
+    # literal, a template literal with no substitutions, or a sanitizer call.
+    # Looking for any string or sanitizer anywhere in the attribute let
+    # `__html: post.body || ''` through because of the '' fallback.
+    # A module-level const (`__html: JS_FLAG`) still needs dataflow to clear,
+    # so it stays reported at medium rather than being papered over.
     - not:
         has:
           stopBy: end
-          matches: is-sanitizer-call
-    - not:
-        has:
-          stopBy: end
-          kind: string
+          kind: pair
+          all:
+            - has:
+                field: key
+                regex: "^['\"]?__html['\"]?$"
+            - has:
+                field: value
+                any:
+                  - kind: string
+                  - all:
+                      - kind: template_string
+                      - not:
+                          has:
+                            kind: template_substitution
+                  - matches: is-sanitizer-call
