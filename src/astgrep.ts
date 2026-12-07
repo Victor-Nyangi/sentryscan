@@ -111,11 +111,17 @@ const TEST_GLOBS = [
   '!**/*.mock.*',
 ]
 
+/** An AST finding plus the full matched source text. The text is used
+ *  internally (see rls-gate.ts) and stripped before findings are reported. */
+export interface AstFinding extends Finding {
+  matchText: string
+}
+
 export function runAstGrep(
   paths: string[],
   configPath: string,
   includeTests = false,
-): Finding[] {
+): AstFinding[] {
   const bin = resolveAstGrep()
   const globs = includeTests ? EXCLUDE_GLOBS : [...EXCLUDE_GLOBS, ...TEST_GLOBS]
   const globArgs = globs.flatMap((g) => ['--globs', g])
@@ -139,7 +145,7 @@ export function runAstGrep(
     return []
   }
 
-  const findings: Finding[] = []
+  const findings: AstFinding[] = []
   for (const line of out.split('\n')) {
     if (!line.trim()) continue
     let m: SgMatch
@@ -164,6 +170,7 @@ export function runAstGrep(
       securitySeverity: score,
       fingerprint: fingerprint(m.ruleId, m.file, snippet),
       engine: 'ast',
+      matchText: m.text,
     })
   }
   return findings

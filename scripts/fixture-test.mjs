@@ -517,5 +517,81 @@ check('a committed .env file is reported at low, without its content', () => {
   rmSync(tmp, { recursive: true, force: true })
 })
 
+check('a user-scoped Supabase client on RLS tables is low, not high', () => {
+  // RLS as the gate: an action on the caller's own client against tables with
+  // RLS enabled is downgraded to low ("relies on RLS"). An admin client, an
+  // rpc() call or a table without RLS keeps it high.
+  const tmp = mkdtempSync(join(tmpdir(), 'sentryscan-rls-'))
+  const w = (f, text) => { mkdirSync(join(tmp, f, '..'), { recursive: true }); writeFileSync(join(tmp, f), text) }
+  w('package.json', JSON.stringify({ dependencies: { next: '15', '@supabase/ssr': '0', '@supabase/supabase-js': '2' } }))
+  w('supabase/migrations/0001_init.sql', [
+    'create table public.notes (id uuid primary key, owner uuid not null default auth.uid());',
+    'alter table public.notes enable row level security;',
+    'create policy "own notes" on public.notes for all to authenticated',
+    '  using (owner = auth.uid()) with check (owner = auth.uid());',
+    'create table public.logs (id bigserial primary key, line text);',
+    '',
+  ].join('\n'))
+  const userClient = "import { createClient } from '@/lib/supabase/server'\n"
+  w('app/notes/actions.ts', `'use server'\n${userClient}
+export async function deleteNote(id: string): Promise<void> {
+  const supabase = await createClient()
+  await supabase.from('notes').delete().eq('id', id)
+}
+
+export async function writeLog(line: string) {
+  const supabase = await createClient()
+  await supabase.from('logs').insert({ line })
+}
+
+export async function readAny(table: string) {
+  const supabase = await createClient()
+  return supabase.from(table).select('*')
+}
+
+export async function purge() {
+  const supabase = await createClient()
+  return supabase.rpc('purge_notes')
+}
+`)
+  w('app/admin/actions.ts', `'use server'
+import { createAdminClient } from '@/lib/supabase/admin'
+
+export async function deleteNote(id: string) {
+  const supabase = createAdminClient()
+  await supabase.from('notes').delete().eq('id', id)
+}
+`)
+  w('app/api/notes/route.ts', `${userClient}
+export async function GET(req: Request): Promise<Response> {
+  const supabase = await createClient()
+  return Response.json(await supabase.from('notes').select('*'))
+}
+`)
+  const r = JSON.parse(run([tmp, '--format', 'json', '--fail-on', 'none']).out)
+  const auth = r.findings.filter((f) => f.ruleId.endsWith('-missing-auth'))
+  const sev = (file, name) => {
+    const f = auth.find((x) => x.file.endsWith(file) && x.message.includes(`\`${name}\``))
+    assert.ok(f, `no finding for ${name} in ${file}`)
+    return f
+  }
+  const low = sev('notes/actions.ts', 'deleteNote')
+  assert.equal(low.severity, 'low', 'user client on an RLS table must be low')
+  assert.ok(low.message.includes('relies on Row Level Security for `notes`'), low.message)
+  assert.equal(sev('api/notes/route.ts', 'GET').severity, 'low', 'route handler on an RLS table must be low')
+  assert.equal(sev('admin/actions.ts', 'deleteNote').severity, 'high', 'admin client must stay high')
+  assert.equal(sev('notes/actions.ts', 'writeLog').severity, 'high', 'table without RLS must stay high')
+  assert.equal(sev('notes/actions.ts', 'readAny').severity, 'high',
+    'non-literal .from() must stay high while any table lacks RLS')
+  assert.equal(sev('notes/actions.ts', 'purge').severity, 'high', 'rpc() must stay high')
+
+  // Without SQL there is nothing to rely on: high.
+  rmSync(join(tmp, 'supabase'), { recursive: true, force: true })
+  const noSql = JSON.parse(run([tmp, '--format', 'json', '--fail-on', 'none']).out)
+  const again = noSql.findings.find((f) => f.file.endsWith('notes/actions.ts') && f.message.includes('`deleteNote`'))
+  assert.equal(again?.severity, 'high', 'no SQL files: the finding must stay high')
+  rmSync(tmp, { recursive: true, force: true })
+})
+
 console.log(failed === 0 ? '\nall checks passed' : `\n${failed} check(s) failed`)
 process.exit(failed === 0 ? 0 : 1)
