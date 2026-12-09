@@ -12,6 +12,20 @@ snapshots:
       style: primary
       start: 0
       end: 264
+    - source: GET
+      style: secondary
+      start: 22
+      end: 25
+    - source: |-
+        async function GET(req) {
+          const supabase = await createClient()
+          const { data: { session } } = await supabase.auth.getSession()
+          if (!session) return new Response('no', { status: 401 })
+          return Response.json(await supabase.from('drafts').select('*'))
+        }
+      style: secondary
+      start: 7
+      end: 264
     - source: supabase.from('drafts')
       style: secondary
       start: 226
@@ -25,10 +39,45 @@ snapshots:
       style: primary
       start: 0
       end: 87
+    - source: GET
+      style: secondary
+      start: 22
+      end: 25
+    - source: |-
+        async function GET(req) {
+          return Response.json(await prisma.user.findMany())
+        }
+      style: secondary
+      start: 7
+      end: 87
     - source: prisma.user.findMany()
       style: secondary
       start: 62
       end: 84
+  "export async function GET(req: Request): Promise<Response> {\n  return Response.json(await prisma.project.findMany())\n}\n":
+    labels:
+    - source: |-
+        export async function GET(req: Request): Promise<Response> {
+          return Response.json(await prisma.project.findMany())
+        }
+      style: primary
+      start: 0
+      end: 118
+    - source: GET
+      style: secondary
+      start: 22
+      end: 25
+    - source: |-
+        async function GET(req: Request): Promise<Response> {
+          return Response.json(await prisma.project.findMany())
+        }
+      style: secondary
+      start: 7
+      end: 118
+    - source: prisma.project.findMany()
+      style: secondary
+      start: 90
+      end: 115
   "export const DELETE = async (req) => {\n  await prisma.item.deleteMany({})\n  return new Response(null, { status: 204 })\n}\n":
     labels:
     - source: |-
@@ -71,3 +120,29 @@ snapshots:
       style: secondary
       start: 47
       end: 73
+  "export function POST(req: Request): Response {\n  prisma.project.deleteMany({})\n  return new Response(null)\n}\n":
+    labels:
+    - source: |-
+        export function POST(req: Request): Response {
+          prisma.project.deleteMany({})
+          return new Response(null)
+        }
+      style: primary
+      start: 0
+      end: 108
+    - source: POST
+      style: secondary
+      start: 16
+      end: 20
+    - source: |-
+        function POST(req: Request): Response {
+          prisma.project.deleteMany({})
+          return new Response(null)
+        }
+      style: secondary
+      start: 7
+      end: 108
+    - source: prisma.project.deleteMany({})
+      style: secondary
+      start: 49
+      end: 78

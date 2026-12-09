@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { basename } from 'node:path'
 import { createHash } from 'node:crypto'
 import type { Finding } from '../types.js'
 import { fingerprint } from '../fingerprint.js'
@@ -98,10 +99,47 @@ function secretIdentity(label: string, column: number, value: string): string {
 
 const JWT_RE = /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g
 
+/** `.env` or `.env.<anything>`, except the conventional template names,
+ *  which exist to be committed. */
+const ENV_FILE = /^\.env(\..+)?$/
+const ENV_TEMPLATES = new Set(['.env.example', '.env.sample', '.env.template', '.env.dist'])
+
+export function isCommittedEnvFile(file: string): boolean {
+  const name = basename(file)
+  return ENV_FILE.test(name) && !ENV_TEMPLATES.has(name)
+}
+
 export function scanSecrets(files: string[]): Finding[] {
   const findings: Finding[] = []
 
   for (const file of files) {
+    // Inside a git work tree, discover() only lists files git would commit,
+    // so an ignored .env.local never reaches this point. The file is reported
+    // by name alone; its content is never read into the finding.
+    if (isCommittedEnvFile(file)) {
+      findings.push({
+        ruleId: 'env-file-committed',
+        severity: 'low',
+        message: 'Environment file committed to the repository.',
+        note: 'Environment files usually hold per-machine configuration and credentials. '
+          + 'Remove it from git (`git rm --cached`), add it to .gitignore, and commit a '
+          + '`.env.example` with placeholder values instead. Rotate anything secret it held: '
+          + 'the values stay in git history.',
+        file,
+        startLine: 1,
+        startColumn: 1,
+        endLine: 1,
+        endColumn: 1,
+        snippet: `${basename(file)} [content not shown]`,
+        cwe: 'CWE-538',
+        owasp: 'A05:2021',
+        securitySeverity: 3.0,
+        confidence: 'high',
+        engine: 'secret',
+        fingerprint: fingerprint('env-file-committed', file, 'env-file'),
+      })
+    }
+
     let raw: string
     try { raw = readFileSync(file, 'utf8') } catch { continue }
     if (raw.length > 2_000_000) continue

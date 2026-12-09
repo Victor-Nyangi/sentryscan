@@ -37,8 +37,16 @@ metadata:
 rule:
   all:
     - any:
-        - pattern: export async function $METHOD($$$P) { $$$BODY }
-        - pattern: export function $METHOD($$$P) { $$$BODY }
+        # Any exported function declaration, async or not, with or without a
+        # return type (`: Promise<Response>`) or type parameters. A
+        # `function $METHOD($$$P) { $$$BODY }` pattern misses the typed forms.
+        - kind: export_statement
+          has:
+            field: declaration
+            kind: function_declaration
+            has:
+              field: name
+              pattern: $METHOD
         # `export const DELETE = async (req) => {...}` and the function
         # expression form. Only function values: `export const GET = withAuth(...)`
         # is a wrapped handler and is left alone.

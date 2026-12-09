@@ -17,8 +17,17 @@ metadata:
 rule:
   all:
     - any:
-        - pattern: export default async function $NAME($$$P) { $$$BODY }
-        - pattern: export default function $NAME($$$P) { $$$BODY }
+        # `export default [async] function name(...)`, with or without a
+        # return type: a `function $NAME($$$P) { $$$BODY }` pattern does not
+        # match `handler(req, res): Promise<void>`.
+        - kind: export_statement
+          regex: "^export\\s+default\\b"
+          has:
+            field: declaration
+            kind: function_declaration
+            has:
+              field: name
+              pattern: $NAME
     - not:
         has:
           stopBy: end

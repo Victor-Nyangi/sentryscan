@@ -14,6 +14,7 @@ import { runAstGrep } from './astgrep.js'
 import { scanSql, isSupabaseProject } from './checks/sql.js'
 import { scanSecrets } from './checks/secrets.js'
 import { discover } from './discover.js'
+import { applyRlsGate } from './rls-gate.js'
 
 export type { Finding, Severity } from './types.js'
 export { toSarif } from './sarif.js'
@@ -63,14 +64,22 @@ export function scan(opts: ScanOptions = {}): ScanResult {
   const { sqlFiles, textFiles, framework } = discover(paths)
   const findings: Finding[] = []
 
+  const sql = opts.sql !== false
+    ? scanSql(sqlFiles, isSupabaseProject(paths[0] ?? '.'))
+    : undefined
+
   if (opts.ast !== false) {
-    findings.push(...runAstGrep(
+    const ast = runAstGrep(
       paths,
       opts.configPath ?? join(PKG_ROOT, 'sgconfig.yml'),
       opts.includeTests ?? false,
-    ))
+    )
+    // Missing-auth findings on a user-scoped Supabase client against RLS
+    // tables are downgraded to low here, because only scan() holds both the
+    // AST matches and the SQL engine's table state. See rls-gate.ts.
+    findings.push(...applyRlsGate(ast, sql))
   }
-  if (opts.sql !== false) findings.push(...scanSql(sqlFiles, isSupabaseProject(paths[0] ?? '.')))
+  if (sql) findings.push(...sql.findings)
   if (opts.secrets !== false) findings.push(...scanSecrets(textFiles))
 
   return {

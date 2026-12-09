@@ -36,25 +36,29 @@ function statements(file: string, raw: string): Stmt[] {
   let startLine = 1
   let line = 1
   let inDollar = false
+  // Whether the current statement has reached its first non-whitespace
+  // character yet.
+  let started = false
 
   for (let i = 0; i < clean.length; i++) {
     const ch = clean[i]
-    if (clean.startsWith('$$', i)) { inDollar = !inDollar; buf += '$$'; i++; continue }
+    if (clean.startsWith('$$', i)) {
+      if (!started) { startLine = line; started = true }
+      inDollar = !inDollar; buf += '$$'; i++; continue
+    }
     if (ch === '\n') line++
     if (ch === ';' && !inDollar) {
       const text = buf.trim()
       if (text) out.push({ text, lower: text.toLowerCase(), file, line: startLine, raw: rawLines[startLine - 1] ?? text })
       buf = ''
-      startLine = line + (clean[i + 1] === '\n' ? 1 : 0)
-      // Skip forward to the next non-whitespace so the recorded line is the
-      // statement's own first line, not the blank line after the semicolon.
-      let k = i + 1
-      let l = line
-      while (k < clean.length && /\s/.test(clean[k])) { if (clean[k] === '\n') l++; k++ }
-      startLine = l
+      started = false
       continue
     }
-    if (!buf) startLine = line
+    // A statement's line is the line of its first non-whitespace character.
+    // Comments are already blanked out of `clean`, so this also skips them.
+    // (Recording it on the first character of any kind pointed findings at
+    // the blank line or comment before the statement.)
+    if (!started && !/\s/.test(ch)) { startLine = line; started = true }
     buf += ch
   }
   const tail = buf.trim()
@@ -85,6 +89,8 @@ function mk(
 }
 
 const norm = (t: string) => t.replace(/"/g, '').replace(/^public\./, '')
+/** Table-name normalisation shared with the RLS gate in rls-gate.ts. */
+export const normTable = (t: string): string => norm(t.toLowerCase())
 
 /**
  * Does RLS absence actually mean anything here?
@@ -136,12 +142,30 @@ function policyRolesBypassRls(lowerStmt: string): boolean {
   return roles.length > 0 && roles.every((r) => RLS_BYPASS_ROLES.has(r))
 }
 
-export function scanSql(files: string[], projectIsSupabase = true): Finding[] {
+/** What the SQL engine learned about the schema, beyond its findings. Used
+ *  to tell whether Row Level Security can stand in for an app-level check. */
+export interface SqlState {
+  /** At least one SQL file was read in a Supabase context. */
+  supabaseSql: boolean
+  /** Tables (public schema, unqualified) with RLS enabled and never disabled. */
+  rlsTables: Set<string>
+  /** Tables created in the scanned SQL. */
+  createdTables: Set<string>
+  /** Every created table has RLS enabled (false when none were created). */
+  allTablesRls: boolean
+}
+
+export interface SqlResult extends SqlState {
+  findings: Finding[]
+}
+
+export function scanSql(files: string[], projectIsSupabase = true): SqlResult {
   const findings: Finding[] = []
   const created = new Map<string, Stmt>()
   const rlsEnabled = new Set<string>()
   const rlsDisabled = new Map<string, Stmt>()
   const skipped: string[] = []
+  let supabaseSql = false
 
   for (const file of files) {
     let raw: string
@@ -154,6 +178,7 @@ export function scanSql(files: string[], projectIsSupabase = true): Finding[] {
       skipped.push(file)
       continue
     }
+    supabaseSql = true
 
     for (const s of statements(file, raw)) {
       const l = s.lower
@@ -267,5 +292,13 @@ export function scanSql(files: string[], projectIsSupabase = true): Finding[] {
     )
   }
 
-  return findings
+  const rlsTables = new Set([...rlsEnabled].filter((t) => !rlsDisabled.has(t)))
+  const createdTables = new Set(created.keys())
+  return {
+    findings,
+    supabaseSql,
+    rlsTables,
+    createdTables,
+    allTablesRls: createdTables.size > 0 && [...createdTables].every((t) => rlsTables.has(t)),
+  }
 }

@@ -172,6 +172,7 @@ a firing case and a non-firing case.
 | `cors-wildcard-origin` | medium | CWE-942 |
 | `cookie-missing-httponly` | medium | CWE-1004 |
 | `secret-*` (Stripe, AWS, GitHub, Google, Anthropic, OpenAI, private keys) | critical/high | CWE-798 |
+| `env-file-committed` (a `.env` / `.env.*` file git would commit; templates such as `.env.example` excepted) | low | CWE-538 |
 
 ## Suppressing a finding
 
@@ -241,6 +242,48 @@ itself — without one of those, the RLS checks are skipped.
 **The Supabase key check decodes rather than guesses.** A Supabase JWT carries
 its role in the payload, so a `service_role` key is identified by reading the
 claim — not inferred from the variable name. No network call, no false positive.
+
+**Row Level Security can be the gate.** A Supabase app may authorize in
+the database rather than in code: the action uses the caller's own client
+(anon key plus session cookies), and each table's RLS policies scope rows to
+`auth.uid()`. When a `next-server-action-missing-auth` or
+`next-route-handler-missing-auth` finding meets all of the following, it is
+reported at **low** as "relies on Row Level Security for `<tables>`" instead
+of high:
+
+- the scanned SQL is a Supabase schema;
+- the function reaches data only through `.from(...)`, with no `.rpc()`,
+  storage bucket, Prisma or raw query client;
+- every `.from('<table>')` table has RLS enabled in the scanned SQL (a
+  non-literal `.from(x)` needs RLS on every table the SQL creates);
+- neither the function nor its module references a service-role or admin
+  client (`service_role`, `auth.admin`, `createAdminClient`, `supabaseAdmin`, …).
+
+The low finding is a prompt to read the policies: sentryscan checks that RLS
+is on, not that each policy actually restricts rows to the caller.
+
+## Known limitations
+
+**Auth in a service layer.** When a route handler or action calls a helper in
+another module that does both the authorization and the query
+(`createEditorialDraft(payload)`, with `auth()` and the insert inside it), the
+handler's own body shows neither, so sentryscan cannot tell a protected path
+from an unprotected one. Telling them apart needs analysis that follows calls
+across functions and files, which this tool does not do. Such handlers are
+usually silent (no data access is visible in the body), so silence there is
+not evidence of safety.
+
+**Auth helpers are recognised by name.** A gate one call away is seen only if
+its name looks like one (`requireUser`, `assertAdmin`, `getCurrentUser`, …).
+A helper called `gate()` or `must()` is not, and the action is reported.
+
+**RLS policies are not evaluated.** The downgrade above checks that RLS is
+enabled on the tables, not what the policies allow. `.rpc()` calls are not
+followed into their SQL functions, so a `security definer` function is never
+assumed to be covered.
+
+**Dataflow.** Matching is structural. `dangerouslySetInnerHTML={{ __html: X }}`
+with `X` a module-level constant string is still reported at medium.
 
 ## Development
 

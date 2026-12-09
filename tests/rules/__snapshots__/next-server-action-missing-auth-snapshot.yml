@@ -9,6 +9,17 @@ snapshots:
       style: primary
       start: 13
       end: 122
+    - source: addNote
+      style: secondary
+      start: 35
+      end: 42
+    - source: |-
+        async function addNote(text) {
+          return prisma.note.create({ data: { text }, select: { id: true } })
+        }
+      style: secondary
+      start: 20
+      end: 122
     - source: |
         'use server'
         export async function addNote(text) {
@@ -21,6 +32,38 @@ snapshots:
       style: secondary
       start: 60
       end: 120
+  "'use server'\nexport async function archive(id: string): Promise<void> {\n  await prisma.project.deleteMany({ where: { id } })\n}\n":
+    labels:
+    - source: |-
+        export async function archive(id: string): Promise<void> {
+          await prisma.project.deleteMany({ where: { id } })
+        }
+      style: primary
+      start: 13
+      end: 126
+    - source: archive
+      style: secondary
+      start: 35
+      end: 42
+    - source: |-
+        async function archive(id: string): Promise<void> {
+          await prisma.project.deleteMany({ where: { id } })
+        }
+      style: secondary
+      start: 20
+      end: 126
+    - source: |
+        'use server'
+        export async function archive(id: string): Promise<void> {
+          await prisma.project.deleteMany({ where: { id } })
+        }
+      style: secondary
+      start: 0
+      end: 127
+    - source: "prisma.project.deleteMany({ where: { id } })"
+      style: secondary
+      start: 80
+      end: 124
   "'use server'\nexport async function confirmOrder(id) {\n  const supabase = await createClient()\n  return supabase.from('orders').update({ status: 'confirmed' }).eq('id', id)\n}\n":
     labels:
     - source: |-
@@ -30,6 +73,18 @@ snapshots:
         }
       style: primary
       start: 13
+      end: 173
+    - source: confirmOrder
+      style: secondary
+      start: 35
+      end: 47
+    - source: |-
+        async function confirmOrder(id) {
+          const supabase = await createClient()
+          return supabase.from('orders').update({ status: 'confirmed' }).eq('id', id)
+        }
+      style: secondary
+      start: 20
       end: 173
     - source: |
         'use server'
@@ -70,6 +125,17 @@ snapshots:
       style: primary
       start: 13
       end: 93
+    - source: del
+      style: secondary
+      start: 35
+      end: 38
+    - source: |-
+        async function del(id) {
+          return prisma.user.delete({ where: { id } })
+        }
+      style: secondary
+      start: 20
+      end: 93
     - source: |
         'use server'
         export async function del(id) {
@@ -93,6 +159,20 @@ snapshots:
         }
       style: primary
       start: 13
+      end: 252
+    - source: deleteDraft
+      style: secondary
+      start: 35
+      end: 46
+    - source: |-
+        async function deleteDraft(id) {
+          const supabase = await createClient()
+          const { data: { session } } = await supabase.auth.getSession()
+          if (!session) throw new Error('no')
+          return supabase.from('drafts').delete().eq('id', id)
+        }
+      style: secondary
+      start: 20
       end: 252
     - source: |
         'use server'
@@ -119,6 +199,18 @@ snapshots:
       style: primary
       start: 13
       end: 107
+    - source: exportAll
+      style: secondary
+      start: 35
+      end: 44
+    - source: |-
+        async function exportAll() {
+          requireConfigured()
+          return prisma.profile.findMany()
+        }
+      style: secondary
+      start: 20
+      end: 107
     - source: |
         'use server'
         export async function exportAll() {
@@ -142,6 +234,18 @@ snapshots:
       style: primary
       start: 13
       end: 150
+    - source: logActivity
+      style: secondary
+      start: 35
+      end: 46
+    - source: |-
+        async function logActivity(event) {
+          const supabase = await createClient()
+          return supabase.from('activity').insert({ event })
+        }
+      style: secondary
+      start: 20
+      end: 150
     - source: |
         'use server'
         export async function logActivity(event) {
@@ -163,6 +267,17 @@ snapshots:
         }
       style: primary
       start: 13
+      end: 123
+    - source: markPaid
+      style: secondary
+      start: 35
+      end: 43
+    - source: |-
+        async function markPaid(id) {
+          return prisma.invoice.update({ where: { id }, data: { paid: true } })
+        }
+      style: secondary
+      start: 20
       end: 123
     - source: |
         'use server'
@@ -186,6 +301,18 @@ snapshots:
       style: primary
       start: 13
       end: 135
+    - source: readAll
+      style: secondary
+      start: 35
+      end: 42
+    - source: |-
+        async function readAll() {
+          const supabase = await createClient()
+          return supabase.from('profiles').select('*')
+        }
+      style: secondary
+      start: 20
+      end: 135
     - source: |
         'use server'
         export async function readAll() {
@@ -199,6 +326,41 @@ snapshots:
       style: secondary
       start: 96
       end: 121
+  "'use server'\nexport async function remove<T extends string>(id: T): Promise<{ ok: boolean }> {\n  await prisma.record.deleteMany({ where: { id } })\n  return { ok: true }\n}\n":
+    labels:
+    - source: |-
+        export async function remove<T extends string>(id: T): Promise<{ ok: boolean }> {
+          await prisma.record.deleteMany({ where: { id } })
+          return { ok: true }
+        }
+      style: primary
+      start: 13
+      end: 170
+    - source: remove
+      style: secondary
+      start: 35
+      end: 41
+    - source: |-
+        async function remove<T extends string>(id: T): Promise<{ ok: boolean }> {
+          await prisma.record.deleteMany({ where: { id } })
+          return { ok: true }
+        }
+      style: secondary
+      start: 20
+      end: 170
+    - source: |
+        'use server'
+        export async function remove<T extends string>(id: T): Promise<{ ok: boolean }> {
+          await prisma.record.deleteMany({ where: { id } })
+          return { ok: true }
+        }
+      style: secondary
+      start: 0
+      end: 171
+    - source: "prisma.record.deleteMany({ where: { id } })"
+      style: secondary
+      start: 103
+      end: 146
   "'use server'\nexport async function updateBio(id, bio) {\n  const profile = await getUserProfile(id)\n  const supabase = await createClient()\n  return supabase.from('profiles').update({ bio }).eq('id', profile.id)\n}\n":
     labels:
     - source: |-
@@ -209,6 +371,19 @@ snapshots:
         }
       style: primary
       start: 13
+      end: 212
+    - source: updateBio
+      style: secondary
+      start: 35
+      end: 44
+    - source: |-
+        async function updateBio(id, bio) {
+          const profile = await getUserProfile(id)
+          const supabase = await createClient()
+          return supabase.from('profiles').update({ bio }).eq('id', profile.id)
+        }
+      style: secondary
+      start: 20
       end: 212
     - source: |
         'use server'
